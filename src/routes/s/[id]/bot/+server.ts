@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { botStatus } from '#lib/server/bot/capacity.ts';
+import { botStatus, botStatusForRequest } from '#lib/server/bot/capacity.ts';
 import { requireNagiUser } from '#lib/server/nagi.ts';
 import { getRuntime } from '#lib/server/runtime.ts';
 import { isSpaceId, type Space } from '#lib/server/spaces/model.ts';
@@ -35,11 +35,11 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const did = requireNagiUser(locals);
 	const space = await hostSpace(params.id, did);
-	const { botRequests, rooms, store } = await getRuntime();
+	const { botRequests, rooms, store, botUsage } = await getRuntime();
 	const body = (await request.json().catch(() => ({}))) as { action?: unknown };
 	if (body.action === 'invite') {
 		if (await botRequests.requested(space.id)) return new Response(null, { status: 204 });
-		const status = await botStatus(store);
+		const status = await botStatusForRequest(store, botUsage, 'invite');
 		if (status !== 'available') {
 			return json({ error: status === 'busy' ? 'botBusy' : 'botResting' }, { status: 409 });
 		}

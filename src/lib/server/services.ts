@@ -1,6 +1,7 @@
 import { RoomServiceClient } from 'livekit-server-sdk';
 import type { ServiceConfig } from './config';
-import { PostgrestStore } from './store/postgrest';
+import { PostgrestBotUsageStore, type BotUsageStore } from './ops/botUsage';
+import { PostgrestStore, createPostgrestRpc } from './store/postgrest';
 import type { KeyValueStore } from './store/types';
 
 /** LiveKit の Server API は http(s) で呼ぶ。設定は ws(s) でも受け付ける。 */
@@ -15,4 +16,8 @@ export function createRoomService(config: ServiceConfig): RoomServiceClient {
 
 export function createStore(config: ServiceConfig): KeyValueStore {
 	return new PostgrestStore(config.db);
+}
+
+export function createBotUsageStore(config: ServiceConfig): BotUsageStore {
+	return new PostgrestBotUsageStore(createPostgrestRpc(config.db));
 }

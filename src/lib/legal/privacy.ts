@@ -58,10 +58,16 @@ const ja: LegalDoc = {
 							'Nagi から読んだ登録状態・プロフィール（ハンドル・表示名・アイコン）・ミュートの一覧・お気に入りの絵文字の控え',
 							'5〜10分'
 						],
-						['連投を数える記録', '数十秒']
+						['連投を数える記録', '数十秒'],
+						[
+							'botたんの利用状況の数値（1時間ごとの使用数・上限に達していた時間・混んでいて断った回数。アカウントや Space を特定する情報は含みません）',
+							'90日'
+						]
 					]
 				},
-				p('Space が終わったあとに残るのは、開催情報だけです。')
+				p(
+					'Space が終わったあとに残るのは、開催情報と、だれのものか分からない botたんの利用状況の数値だけです。'
+				)
 			]
 		},
 		{
@@ -198,10 +204,14 @@ const en: LegalDoc = {
 							'Copies of Nagi registration status, profile (handle, display name, avatar), mute list, and favorite emoji read from Nagi',
 							'5–10 minutes'
 						],
-						['Counters for rate limits', 'Tens of seconds']
+						['Counters for rate limits', 'Tens of seconds'],
+						[
+							'bot-tan usage numbers (hourly sessions in use, time at capacity, and requests refused because bot-tan was full; no account or Space identifiers)',
+							'90 days'
+						]
 					]
 				},
-				p('After a Space ends, only the Space details remain.')
+				p('After a Space ends, only the Space details and anonymous bot-tan usage numbers remain.')
 			]
 		},
 		{

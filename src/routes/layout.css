@@ -26,6 +26,9 @@
 	--danger-soft: #fde8ec;
 	--text-on-danger: #ffffff;
 	--overlay: rgba(255, 255, 255, 0.92);
+	/* 利用状況のグラフの系列（/ops。配色は検証済み） */
+	--series-1: #00999c;
+	--series-2: #e2621f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -49,6 +52,8 @@
 		--danger-soft: #4a2931;
 		--text-on-danger: #3a0d16;
 		--overlay: rgba(17, 22, 23, 0.92);
+		--series-1: #00a8b4;
+		--series-2: #e76624;
 	}
 }
 
@@ -72,6 +77,8 @@
 	--danger-soft: #4a2931;
 	--text-on-danger: #3a0d16;
 	--overlay: rgba(17, 22, 23, 0.92);
+	--series-1: #00a8b4;
+	--series-2: #e76624;
 }
 
 /* テーマによらず、上の色から作る色（Nagi の tokens.css と同じ式） */

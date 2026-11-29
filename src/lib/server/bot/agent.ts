@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { AccessToken, TrackSource } from 'livekit-server-sdk';
 import type { ServiceConfig } from '../config';
+import { recordUsage, type BotUsageStore } from '../ops/botUsage';
 import type { Space } from '../spaces/model';
 import { BOT_IDENTITY } from '../spaces/presence';
 import type { KeyValueStore } from '../store/types';
@@ -73,8 +74,25 @@ export class BotRequests {
 	}
 }
 
-/** space-agent の通知を保存する。botたんの空き（BOT-02）はこの値で決まり、途絶えたら使えないとみなす。 */
-export async function recordAgentReport(store: KeyValueStore, report: AgentReport): Promise<void> {
+/**
+ * space-agent の通知を保存する。botたんの空き（BOT-02）はこの値で決まり、途絶えたら使えないとみなす。
+ * 1時間ごとの集計（OPS-03）にも足すが、その失敗は空きの保存と応答に響かせない。
+ */
+export async function recordAgentReport(
+	store: KeyValueStore,
+	report: AgentReport,
+	botUsage?: BotUsageStore
+): Promise<void> {
+	await Promise.all([
+		saveCapacity(store, report),
+		botUsage &&
+			recordUsage('bot usage sample', () =>
+				botUsage.sample(report.bot.max - report.bot.free, report.bot.max)
+			)
+	]);
+}
+
+async function saveCapacity(store: KeyValueStore, report: AgentReport): Promise<void> {
 	await store.set(
 		CAPACITY_KEY,
 		JSON.stringify({

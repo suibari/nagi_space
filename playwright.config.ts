@@ -34,6 +34,8 @@ export const e2eEnv = {
 	CF_ACCESS_CLIENT_ID_DB: '',
 	CF_ACCESS_CLIENT_SECRET_DB: '',
 	SPACE_CREATOR_ALLOWLIST: '',
+	// 利用状況のページを見られる運営者（OPS-01。tests/e2e/ops.e2e.ts）
+	OPERATOR_DIDS: 'did:plc:e2eoperator',
 	DB_SCHEMA: ''
 };
 

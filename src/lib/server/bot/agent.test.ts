@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { agentToken, isAgentRequest, parseAgentReport } from './agent';
+import { describe, expect, it, vi } from 'vitest';
+import type { BotUsageStore } from '../ops/botUsage';
+import type { KeyValueStore } from '../store/types';
+import { CAPACITY_KEY } from './capacity';
+import { agentToken, isAgentRequest, parseAgentReport, recordAgentReport } from './agent';
 
 describe('isAgentRequest', () => {
 	it('共有の秘密が一致したときだけ通す', () => {
@@ -46,5 +49,45 @@ describe('agentToken', () => {
 			canSubscribe: true,
 			canPublish: false
 		});
+	});
+});
+
+describe('recordAgentReport', () => {
+	const report = { bot: { free: 1, max: 3 }, captions: { free: 5, max: 6 } };
+	const fakeStore = () => {
+		const values = new Map<string, string>();
+		return {
+			values,
+			store: {
+				set: async (key: string, value: string) => (values.set(key, value), true)
+			} as unknown as KeyValueStore
+		};
+	};
+
+	it('空きを保存し、使用数と上限を1時間ごとの集計に足す（OPS-03）', async () => {
+		const { values, store } = fakeStore();
+		const samples: Array<[number, number]> = [];
+		const botUsage = {
+			sample: async (used: number, max: number) => void samples.push([used, max])
+		} as unknown as BotUsageStore;
+		await recordAgentReport(store, report, botUsage);
+		expect(JSON.parse(values.get(CAPACITY_KEY)!)).toMatchObject({
+			freeSessions: 1,
+			maxSessions: 3
+		});
+		expect(samples).toEqual([[2, 3]]);
+	});
+
+	it('集計に失敗しても空きは保存し、例外を投げない', async () => {
+		const { values, store } = fakeStore();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const botUsage = {
+			sample: async () => {
+				throw new Error('db down');
+			}
+		} as unknown as BotUsageStore;
+		await expect(recordAgentReport(store, report, botUsage)).resolves.toBeUndefined();
+		expect(values.has(CAPACITY_KEY)).toBe(true);
+		warn.mockRestore();
 	});
 });

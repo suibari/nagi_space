@@ -300,6 +300,60 @@ const ja = {
 		openNagi: 'Nagi を開く',
 		unknown: 'Nagi の登録を確認できませんでした。少し待ってから再読み込みしてください。',
 		reload: '再読み込み'
+	},
+	ops: {
+		title: '利用状況',
+		updated: (time: string) => `${time} 時点`,
+		botNow: 'botたんのいま',
+		usedOf: (used: number, max: number) => `${max}中${used}`,
+		status: { available: '呼べる', busy: 'いっぱい', resting: 'お休み中' },
+		restingNote: 'space-agent から通知が無いか、convo に届いていません。',
+		botHistory: 'botたんの使用状況',
+		rangeLabel: '期間',
+		ranges: { '24h': '24時間', '7d': '7日', '30d': '30日', '90d': '90日' },
+		peak: '使用数の最大',
+		fullTime: '満員だった時間',
+		rejectedBotSpace: 'botたんSpace の作成を断った回数',
+		rejectedInvite: '招待を断った回数',
+		inviteNote:
+			'パブリックSpace の招待は、いっぱいの間はボタンを押せないため、実際に呼びたかった数より少なく出ます。',
+		recordedHours: (n: number, total: number) => `記録のある時間 ${n} / ${total}`,
+		usageChart: '1時間ごとの使用数',
+		fullChart: '1時間ごとの満員だった分数',
+		legendPeak: '最大',
+		legendAverage: '平均',
+		legendMax: '上限',
+		legendNoRecord: '記録なし',
+		legendFull: '満員',
+		legendResting: 'お休み中',
+		byHourOfDay: '時間帯ごと（日本時間）',
+		byHourAverage: '時間帯ごとの平均の使用数',
+		showTable: '表で見る',
+		hourOfDay: '時間帯',
+		average: '平均の使用数',
+		fullTotal: '満員の合計',
+		rejected: '断った回数（作成・招待）',
+		noRecord: '記録なし',
+		hourLabel: (h: number) => `${h}時`,
+		minutes: (m: number) =>
+			m >= 60 ? `${Math.floor(m / 60)}時間${Math.round(m % 60)}分` : `${Math.round(m)}分`,
+		minuteTick: (m: number) => `${m}分`,
+		count: (n: number) => `${n}回`,
+		usageTip: (time: string, peak: number, average: string, max: number) =>
+			`${time} 最大${peak}・平均${average}（上限${max}）`,
+		fullTip: (time: string, full: string, resting: string) =>
+			`${time} 満員${full}・お休み中${resting}`,
+		hourOfDayTip: (hour: string, average: string, full: string) =>
+			`${hour} 平均${average}・満員${full}`,
+		pair: (a: string, b: string) => `${a}・${b}`,
+		spacesTitle: (days: number) => `Space の開催（過去${days}日）`,
+		kindPublic: 'パブリックSpace',
+		kindBot: 'botたんSpace',
+		opened: '開催数',
+		concurrentPeak: '同時開催数の最大',
+		concurrentChart: '1時間ごとの同時開催数',
+		openedByHour: '時間帯ごとの開催数',
+		spaceTip: (time: string, pub: number, bot: number) => `${time} パブリック${pub}・botたん${bot}`
 	}
 };
 
@@ -603,6 +657,60 @@ const en: typeof ja = {
 		openNagi: 'Open Nagi',
 		unknown: 'Could not confirm your Nagi registration. Please wait a moment and reload.',
 		reload: 'Reload'
+	},
+	ops: {
+		title: 'Usage',
+		updated: (time: string) => `As of ${time}`,
+		botNow: 'bot-tan now',
+		usedOf: (used: number, max: number) => `${used} of ${max}`,
+		status: { available: 'Available', busy: 'Full', resting: 'Resting' },
+		restingNote: 'No report from space-agent, or convo is unreachable.',
+		botHistory: 'bot-tan usage',
+		rangeLabel: 'Range',
+		ranges: { '24h': '24 hours', '7d': '7 days', '30d': '30 days', '90d': '90 days' },
+		peak: 'Peak sessions',
+		fullTime: 'Time at capacity',
+		rejectedBotSpace: 'bot-tan Spaces refused',
+		rejectedInvite: 'Invites refused',
+		inviteNote:
+			'Invites to public Spaces are undercounted: the invite button is disabled while bot-tan is full.',
+		recordedHours: (n: number, total: number) => `Hours with data ${n} / ${total}`,
+		usageChart: 'Sessions per hour',
+		fullChart: 'Minutes at capacity per hour',
+		legendPeak: 'Peak',
+		legendAverage: 'Average',
+		legendMax: 'Limit',
+		legendNoRecord: 'No data',
+		legendFull: 'Full',
+		legendResting: 'Resting',
+		byHourOfDay: 'By hour of day (JST)',
+		byHourAverage: 'Average sessions by hour of day',
+		showTable: 'Show table',
+		hourOfDay: 'Hour',
+		average: 'Average sessions',
+		fullTotal: 'Total at capacity',
+		rejected: 'Refused (Spaces / invites)',
+		noRecord: 'No data',
+		hourLabel: (h: number) => `${h}:00`,
+		minutes: (m: number) =>
+			m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)}m`,
+		minuteTick: (m: number) => `${m}m`,
+		count: (n: number) => `${n}`,
+		usageTip: (time: string, peak: number, average: string, max: number) =>
+			`${time} peak ${peak}, average ${average} (limit ${max})`,
+		fullTip: (time: string, full: string, resting: string) =>
+			`${time} full ${full}, resting ${resting}`,
+		hourOfDayTip: (hour: string, average: string, full: string) =>
+			`${hour} average ${average}, full ${full}`,
+		pair: (a: string, b: string) => `${a} · ${b}`,
+		spacesTitle: (days: number) => `Spaces (last ${days} days)`,
+		kindPublic: 'Public Spaces',
+		kindBot: 'bot-tan Spaces',
+		opened: 'Started',
+		concurrentPeak: 'Peak concurrent',
+		concurrentChart: 'Concurrent Spaces per hour',
+		openedByHour: 'Spaces started by hour of day',
+		spaceTip: (time: string, pub: number, bot: number) => `${time} public ${pub}, bot-tan ${bot}`
 	}
 };
 

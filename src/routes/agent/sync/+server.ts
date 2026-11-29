@@ -15,12 +15,13 @@ import type { RequestHandler } from './$types';
  * 自宅から外へ向かう通信だけで済むよう、space-agent の側から呼ぶ。
  */
 export const POST: RequestHandler = async ({ request }) => {
-	const { agentSecret, store, spaces, botRequests, livekit, lifecycle } = await getRuntime();
+	const { agentSecret, store, spaces, botRequests, livekit, lifecycle, botUsage } =
+		await getRuntime();
 	if (!isAgentRequest(request.headers.get('authorization'), agentSecret))
 		error(401, 'Unauthorized');
 	const report = parseAgentReport(await request.json().catch(() => undefined));
 	if (!report) error(400, 'Invalid report');
-	await recordAgentReport(store, report);
+	await recordAgentReport(store, report, botUsage);
 
 	const live = (
 		await Promise.all((await spaces.listLive()).map((s) => lifecycle.enforce(s)))
