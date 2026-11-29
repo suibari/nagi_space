@@ -47,7 +47,10 @@
    ```sh
    psql "<自宅DBの接続文字列>" -f db/migrations/0001_nagi_space_kv.sql
    psql "<自宅DBの接続文字列>" -f db/migrations/0002_nagi_space_kv_incr.sql
+   psql "<自宅DBの接続文字列>" -f db/migrations/0003_bot_usage_hourly.sql
    ```
+
+   あとから足したマイグレーション（`0003` の利用状況の集計など）は、何度当てても壊れないように書いてある。新しい関数を足したら、PostgREST にスキーマを読み直させる（`NOTIFY pgrst, 'reload schema';`）。読み直すまでは `/rpc/bot_usage_*` が 404 になり、集計の記録がログの警告だけで抜け落ちる（同期や Space の作成は止まらない）。
 
 2. PostgREST が接続に使うロール（ローカルでは `authenticator`）が `nagi_space_api` に切り替われるようにする。
 
@@ -135,20 +138,21 @@
 
 2. Vercel の Settings → Environment Variables に、Production として次を設定する。
 
-   | 変数                                                     | 値                                    |
-   | -------------------------------------------------------- | ------------------------------------- |
-   | `PUBLIC_ORIGIN`                                          | `https://nagi-space.suibari.com`      |
-   | `SESSION_SECRET`                                         | 手順 6-1                              |
-   | `OAUTH_PRIVATE_KEY_JWK`                                  | 手順 6-1                              |
-   | `AGENT_SECRET`                                           | 手順 6-1                              |
-   | `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | 手順 4                                |
-   | `DB_URL`                                                 | `https://db.suibari.com`              |
-   | `POSTGREST_JWT`                                          | 手順 3-2                              |
-   | `CF_ACCESS_CLIENT_ID_DB` / `CF_ACCESS_CLIENT_SECRET_DB`  | 手順 3-3                              |
-   | `R2_ACCOUNT_ID`                                          | Cloudflare のアカウントID             |
-   | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`              | 手順 5-3                              |
-   | `R2_BUCKET`                                              | `room-bot-tan`                        |
-   | `SPACE_CREATOR_ALLOWLIST`                                | 手順 0 で決めた場合だけ（自分の DID） |
+   | 変数                                                     | 値                                     |
+   | -------------------------------------------------------- | -------------------------------------- |
+   | `PUBLIC_ORIGIN`                                          | `https://nagi-space.suibari.com`       |
+   | `SESSION_SECRET`                                         | 手順 6-1                               |
+   | `OAUTH_PRIVATE_KEY_JWK`                                  | 手順 6-1                               |
+   | `AGENT_SECRET`                                           | 手順 6-1                               |
+   | `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | 手順 4                                 |
+   | `DB_URL`                                                 | `https://db.suibari.com`               |
+   | `POSTGREST_JWT`                                          | 手順 3-2                               |
+   | `CF_ACCESS_CLIENT_ID_DB` / `CF_ACCESS_CLIENT_SECRET_DB`  | 手順 3-3                               |
+   | `R2_ACCOUNT_ID`                                          | Cloudflare のアカウントID              |
+   | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`              | 手順 5-3                               |
+   | `R2_BUCKET`                                              | `room-bot-tan`                         |
+   | `SPACE_CREATOR_ALLOWLIST`                                | 手順 0 で決めた場合だけ（自分の DID）  |
+   | `OPERATOR_DIDS`                                          | 利用状況のページ `/ops` を見る人の DID |
 
    `NAGI_APPVIEW_URL`・上限の値（`SPACE_MAX_*` など）は既定のままでよい。
 
@@ -156,6 +160,7 @@
 4. 確認：
    - `https://nagi-space.suibari.com/oauth-client-metadata.json` と `/jwks.json` が JSON を返す（`jwks.json` に秘密の `d` が含まれていないこと）。
    - トップ画面が開き、Nagi のアカウントでログインできる。
+   - `OPERATOR_DIDS` の DID でログインして `/ops` が開き、別のアカウントや未ログインでは 404 になる。
 
 ## 7. 本番の値での結合テスト（作業2.3・2.5 の完了の確認）
 

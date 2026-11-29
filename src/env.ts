@@ -67,6 +67,11 @@ export const variables = defineEnvVars({
 			'Space を作れる人の DID（カンマ区切り）。空なら誰でも作れる。一般公開前の制限に使う',
 		schema: optional
 	},
+	OPERATOR_DIDS: {
+		description:
+			'利用状況のページ /ops を見られる運営者の DID（カンマ区切り）。空なら誰も見られない',
+		schema: optional
+	},
 	OAUTH_PRIVATE_KEY_JWK: {
 		description: '本番の confidential client の秘密鍵（ES256 の JWK を1行のJSONで）',
 		schema: optional

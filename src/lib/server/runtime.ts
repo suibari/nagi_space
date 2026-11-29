@@ -16,10 +16,12 @@ import type { R2Config } from './bot/presign';
 import type { ServiceConfig } from './config';
 import { createFavoritesLoader } from './emoji';
 import { createMuteChecker } from './mutes';
-import { createStore } from './services';
+import type { BotUsageStore } from './ops/botUsage';
+import { parseOperators } from './ops/operators';
+import { createBotUsageStore, createStore } from './services';
 import { SessionManager } from './session';
 import { SpaceLifecycle } from './spaces/lifecycle';
-import { loadLimits } from './spaces/limits';
+import { loadLimits, type SpaceLimits } from './spaces/limits';
 import { SpaceRooms } from './spaces/livekit';
 import { PresenceStore } from './spaces/presence';
 import { SpaceRepository } from './spaces/repository';
@@ -39,8 +41,12 @@ export type Runtime = {
 	webhooks: WebhookReceiver;
 	lifecycle: SpaceLifecycle;
 	stage: Stage;
+	limits: SpaceLimits;
 	mutedBy: (did: string) => Promise<Set<string>>;
 	creatorAllowlist: Set<string> | undefined;
+	/** 利用状況のページを見られる人（OPS-01）。空なら誰も見られない */
+	operators: Set<string>;
+	botUsage: BotUsageStore;
 	appviewUrl: string;
 	agentSecret: string | undefined;
 	/** botたんの3Dモデルと動きの置き場（BOT-05）。無ければ3Dを出さずアイコンにする */
@@ -97,8 +103,11 @@ async function init(): Promise<Runtime> {
 		webhooks: new WebhookReceiver(services.livekit.apiKey, services.livekit.apiSecret),
 		lifecycle: new SpaceLifecycle(store, spaces, presence, rooms, limits, stage),
 		stage,
+		limits,
 		mutedBy: createMuteChecker(store, (did) => oauth.restore(did)),
 		creatorAllowlist: parseAllowlist(env.SPACE_CREATOR_ALLOWLIST),
+		operators: parseOperators(env.OPERATOR_DIDS),
+		botUsage: createBotUsageStore(services),
 		appviewUrl,
 		agentSecret: env.AGENT_SECRET || undefined,
 		botAssetsBase:

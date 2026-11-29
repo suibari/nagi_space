@@ -1,5 +1,5 @@
 import type { KeyValueStore } from '../store/types';
-import type { Space } from './model';
+import { isSpaceId, type Space } from './model';
 
 const spaceKey = (id: string) => `space:${id}`;
 const hostKey = (did: string) => `space:host:${did}`;
@@ -75,6 +75,14 @@ export class SpaceRepository {
 	}
 
 	/** 種別を問わず開催中の Space（古い順）。 */
+	/** 残っている開催情報すべて（開催中と、終了後30日以内）。索引のキーは含めない。 */
+	async listRecorded(): Promise<Space[]> {
+		const rows = await this.store.list('space:');
+		return rows
+			.filter((row) => isSpaceId(row.key.slice('space:'.length)))
+			.map((row) => JSON.parse(row.value) as Space);
+	}
+
 	async listLive(): Promise<Space[]> {
 		const rows = (await this.store.list(OPEN_PREFIX)).sort((a, b) =>
 			a.value.localeCompare(b.value)

@@ -1,3 +1,4 @@
+import { recordUsage, type BotRejection, type BotUsageStore } from '../ops/botUsage';
 import type { KeyValueStore } from '../store/types';
 
 /** space-agent が数秒ごとに書き込む空き状況（design.md D5）。期限が切れたら使えないとみなす。 */
@@ -18,4 +19,18 @@ export async function botStatus(store: KeyValueStore): Promise<BotStatus> {
 	// space-agent は convo に届かないとき、セッション数の上限を 0 として知らせてくる
 	if (!capacity || capacity.maxSessions === 0) return 'resting';
 	return capacity.freeSessions > 0 ? 'available' : 'busy';
+}
+
+/**
+ * botたんを呼ぶ操作の前に状態を確かめる。「いっぱい」で断るときは、その回数を集計に足す（OPS-03）。
+ * お休み中で断るときは数えない（上限の判断に使う数なので）。
+ */
+export async function botStatusForRequest(
+	store: KeyValueStore,
+	botUsage: BotUsageStore,
+	kind: BotRejection
+): Promise<BotStatus> {
+	const status = await botStatus(store);
+	if (status === 'busy') await recordUsage('bot rejection', () => botUsage.reject(kind));
+	return status;
 }

@@ -12,35 +12,31 @@ export type PostgrestStoreConfig = {
 	timeoutMs?: number;
 };
 
-/** 自宅DBの PostgREST 経由のストア。db/migrations の nagi_space.kv_* 関数を呼ぶ。 */
-export class PostgrestStore implements KeyValueStore {
-	readonly #headers: Record<string, string>;
-	readonly #fetch: typeof fetch;
+/** PostgREST の関数（db/migrations の nagi_space.*）を呼ぶ。失敗は StoreUnavailableError にする。 */
+export type PostgrestRpc = <T>(fn: string, args: Record<string, unknown>) => Promise<T>;
 
-	constructor(private readonly config: PostgrestStoreConfig) {
-		this.#fetch = config.fetchImpl ?? fetch;
-		this.#headers = {
-			'content-type': 'application/json',
-			'content-profile': config.schema,
-			'accept-profile': config.schema,
-			...(config.jwt ? { authorization: `Bearer ${config.jwt}` } : {}),
-			...(config.cfAccess
-				? {
-						'cf-access-client-id': config.cfAccess.clientId,
-						'cf-access-client-secret': config.cfAccess.clientSecret
-					}
-				: {})
-		};
-	}
-
-	async #rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+export function createPostgrestRpc(config: PostgrestStoreConfig): PostgrestRpc {
+	const fetchImpl = config.fetchImpl ?? fetch;
+	const headers: Record<string, string> = {
+		'content-type': 'application/json',
+		'content-profile': config.schema,
+		'accept-profile': config.schema,
+		...(config.jwt ? { authorization: `Bearer ${config.jwt}` } : {}),
+		...(config.cfAccess
+			? {
+					'cf-access-client-id': config.cfAccess.clientId,
+					'cf-access-client-secret': config.cfAccess.clientSecret
+				}
+			: {})
+	};
+	return async <T>(fn: string, args: Record<string, unknown>): Promise<T> => {
 		let response: Response;
 		try {
-			response = await this.#fetch(new URL(`/rpc/${fn}`, this.config.url), {
+			response = await fetchImpl(new URL(`/rpc/${fn}`, config.url), {
 				method: 'POST',
-				headers: this.#headers,
+				headers,
 				body: JSON.stringify(args),
-				signal: AbortSignal.timeout(this.config.timeoutMs ?? 5000)
+				signal: AbortSignal.timeout(config.timeoutMs ?? 5000)
 			});
 		} catch (cause) {
 			throw new StoreUnavailableError(`${fn}: ${cause instanceof Error ? cause.message : cause}`);
@@ -51,6 +47,15 @@ export class PostgrestStore implements KeyValueStore {
 		}
 		const text = await response.text();
 		return (text ? JSON.parse(text) : null) as T;
+	};
+}
+
+/** 自宅DBの PostgREST 経由のストア。db/migrations の nagi_space.kv_* 関数を呼ぶ。 */
+export class PostgrestStore implements KeyValueStore {
+	readonly #rpc: PostgrestRpc;
+
+	constructor(config: PostgrestStoreConfig) {
+		this.#rpc = createPostgrestRpc(config);
 	}
 
 	async get(key: string, touchTtlSeconds?: number) {
