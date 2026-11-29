@@ -1,7 +1,7 @@
 /**
  * botたんの3Dモデル（BOT-05）。three.js と three-vrm は botたんが参加したときだけ読み込む。
  * 待機の動きを繰り返し、返事の動きのカテゴリを受けたらその動きを1回流す。口は声の大きさで動かす。
- * 話していない間も、まばたき・表情の変化・ときどきのしぐさを流す（idlePlanner）。
+ * 表情は返事の動きのカテゴリに合わせ、話していない間は微笑み。まばたき・ときどきのしぐさも流す（idlePlanner）。
  */
 import { createIdlePlanner } from './idlePlanner';
 
@@ -105,6 +105,7 @@ export async function createAvatar(canvas: HTMLCanvasElement, base: string): Pro
 	let lastVoiceAt = Number.NEGATIVE_INFINITY;
 	/** 返事の動きかしぐさを流し終える時刻（待機の動きは含めない） */
 	let motionUntil = 0;
+	let reply: string | undefined;
 	const planner = createIdlePlanner({
 		reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 	});
@@ -154,13 +155,17 @@ export async function createAvatar(canvas: HTMLCanvasElement, base: string): Pro
 		const idle = planner({
 			now: clock.elapsedTime,
 			speaking: nowMs - lastVoiceAt < SPEAKING_HOLD_MS,
-			moving: nowMs < motionUntil
+			moving: nowMs < motionUntil,
+			reply
 		});
+		reply = undefined;
 		const expressions = vrm.expressionManager;
 		expressions?.setValue('aa', mouth);
 		expressions?.setValue('blink', idle.blink);
 		expressions?.setValue('happy', idle.happy);
 		expressions?.setValue('relaxed', idle.relaxed);
+		expressions?.setValue('sad', idle.sad);
+		expressions?.setValue('surprised', idle.surprised);
 		if (idle.gesture) playGesture();
 		updateGaze(delta, clock.elapsedTime);
 		vrm.update(delta);
@@ -183,6 +188,7 @@ export async function createAvatar(canvas: HTMLCanvasElement, base: string): Pro
 
 	return {
 		playMotion(category) {
+			reply = category;
 			const list = manifest.motions[category] ?? manifest.motions.neutral;
 			if (!list?.length) return;
 			const path = list[Math.floor(Math.random() * list.length)];

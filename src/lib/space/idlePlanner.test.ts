@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BLINK_GAP_S, GESTURE_GAP_S, MOOD_MAX, createIdlePlanner } from './idlePlanner';
+import {
+	BASE_FACE,
+	BLINK_GAP_S,
+	GESTURE_GAP_S,
+	REPLY_FACES,
+	createIdlePlanner
+} from './idlePlanner';
 
 /** 決まった列を繰り返す乱数（テストを毎回同じにする） */
 function seeded(seed = 1) {
@@ -70,19 +76,51 @@ describe('createIdlePlanner', () => {
 		expect(frames.some((f) => f.blink > 0.9)).toBe(true);
 	});
 
-	it('表情の値は範囲に収まり、ときどきほほえむ。話している間は控えめ', () => {
+	it('話していない間の表情は一定の微笑み', () => {
 		const frames = run(createIdlePlanner({ random: seeded(11) }), 200);
 		for (const f of frames) {
-			expect(f.blink).toBeGreaterThanOrEqual(0);
-			expect(f.blink).toBeLessThanOrEqual(1);
-			expect(f.relaxed).toBeLessThanOrEqual(MOOD_MAX + 1e-9);
-			expect(f.happy).toBeLessThanOrEqual(0.6 + 1e-9);
+			expect(f.happy).toBeCloseTo(BASE_FACE.happy, 6);
+			expect(f.relaxed).toBeCloseTo(BASE_FACE.relaxed, 6);
+			expect(f.sad).toBe(0);
+			expect(f.surprised).toBe(0);
 		}
-		expect(Math.max(...frames.map((f) => f.happy))).toBeGreaterThan(0.5);
-		const speaking = run(createIdlePlanner({ random: seeded(11) }), 200, () => ({
-			speaking: true,
-			moving: false
-		}));
-		expect(Math.max(...speaking.map((f) => f.happy))).toBeLessThanOrEqual(0.3 + 1e-9);
+		expect(Math.max(...frames.map((f) => f.blink))).toBeGreaterThan(0.9);
+	});
+
+	it.each(['happy', 'surprised', 'thinking'])(
+		'返事の動き（%s）が届くとその表情に寄り、話している間は保ち、終わると微笑みに戻る',
+		(category) => {
+			const planner = createIdlePlanner({ random: seeded(2) });
+			const face = REPLY_FACES[category];
+			const frames: ReturnType<typeof planner>[] = [];
+			for (let i = 0; i <= 600; i++) {
+				const t = i / 60;
+				frames.push(
+					planner({
+						now: t,
+						speaking: t >= 2.2 && t < 6,
+						moving: t >= 2 && t < 4,
+						reply: i === 120 ? category : undefined
+					})
+				);
+			}
+			const at = (t: number) => frames[Math.round(t * 60)];
+			for (const key of ['happy', 'relaxed', 'sad', 'surprised'] as const) {
+				expect(at(3)[key]).toBeCloseTo(face[key], 2);
+				expect(at(5.9)[key]).toBeCloseTo(face[key], 2);
+				expect(at(10)[key]).toBeCloseTo(BASE_FACE[key], 2);
+			}
+		}
+	);
+
+	it('知らないカテゴリは neutral の表情、話し始めなければ数秒で戻る', () => {
+		const planner = createIdlePlanner({ random: seeded(2) });
+		let frame = planner({ now: 0, speaking: false, moving: false, reply: 'custom' });
+		for (let t = 1 / 60; t <= 1; t += 1 / 60)
+			frame = planner({ now: t, speaking: false, moving: false });
+		expect(frame.happy).toBeCloseTo(REPLY_FACES.neutral.happy, 2);
+		for (let t = 1; t <= 6; t += 1 / 60)
+			frame = planner({ now: t, speaking: false, moving: false });
+		expect(frame.happy).toBeCloseTo(BASE_FACE.happy, 2);
 	});
 });

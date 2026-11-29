@@ -14,7 +14,7 @@ export type BotManifest = {
 };
 
 export const MODEL_FILE = 'bot-tan.vrm';
-export const MOTIONS_PER_CATEGORY = 6;
+export const MOTIONS_PER_CATEGORY = 30;
 /** convo の作り置きの動きのうち、Space で使うカテゴリ（pat・custom は展示や頼まれた動き用なので使わない） */
 export const MOTION_CATEGORIES = [
 	'neutral',
