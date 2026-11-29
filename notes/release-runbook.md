@@ -186,6 +186,10 @@
    CONVO_URL=http://127.0.0.1:8771
    CONVO_LOGIN=<convo の allowed_logins にある名前>
    AGENT_HEALTH_PORT=8797
+   # room が無いあいだ同期を間引くために使う（Vercel の LIVEKIT_API_KEY / LIVEKIT_API_SECRET と同じ値）。
+   # 無くても動くが、そのときは常に3秒ごとに Vercel へ同期する（reduce-agent-sync-requests）
+   LIVEKIT_API_KEY=<Vercel と同じ値>
+   LIVEKIT_API_SECRET=<Vercel と同じ値>
    ```
 
 3. `~/.config/systemd/user/nagi-space-agent.service` を作る。
@@ -215,6 +219,9 @@
    ```
 
 5. 確認：`curl -s http://127.0.0.1:8797/health` が返り、`journalctl --user -u nagi-space-agent -f` にエラーが出続けていない。Space の作成画面で botたんSpace を選んでも「お休み中」が出ない。
+   起動ログが「room が無いあいだは同期を間引く」なら LiveKit の鍵が効いている。Space が無いときは `/health` の `synced_s_ago` が60前後まで増える。
+
+6. 更新するとき：Vercel へのデプロイを先に済ませてから（サーバーの空きの期限が90秒になっている必要がある）、`cd /home/suibari/work/nagi_space && git pull && systemctl --user restart nagi-space-agent`。依存が増えたときだけ `uv pip install -p .venv/bin/python -e .` も行う。
 
 ## 9. 本番での通し確認
 
