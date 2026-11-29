@@ -40,5 +40,5 @@ Space の botたんは、返事のたびに内容に合った体の動きを1回
 ## 影響
 
 - **本リポジトリ**：`src/lib/space/idlePlanner.ts`・`avatar.ts`（表情）、`src/lib/server/bot/assets.ts`・`scripts/build-bot-assets.mjs`（本数）。space-agent と通信の形は変えない。
-- **置き場（R2）**：`scripts/build-bot-assets.mjs` で作り直して置き直す（カテゴリごとに約0.3MB×30本、合わせて約80MB）。ブラウザは流す動きだけを読むので、利用者の通信量はほとんど変わらない。
+- **置き場（R2）**：`scripts/build-bot-assets.mjs` で作り直して置き直す（8種類×30本の動きで約13MB、モデルを合わせて約26MB。2026-11-29 作って確かめた）。ブラウザは流す動きだけを読むので、利用者の通信量はほとんど変わらない。
 - **外部サービス・個人情報**：なし。
