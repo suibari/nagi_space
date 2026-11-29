@@ -1,5 +1,5 @@
 /**
- * 待機中のまばたき・表情・しぐさの計画（BOT-12）。描画の毎フレームに時刻を渡すと、
+ * まばたき・表情・待機中のしぐさの計画（BOT-05・BOT-12）。描画の毎フレームに時刻を渡すと、
  * その時刻の表情の値と、しぐさを始めるかを返す。乱数と時刻を外から渡せるので単体テストできる。
  */
 
@@ -7,19 +7,29 @@ export const BLINK_GAP_S: [number, number] = [2, 6];
 export const BLINK_LENGTH_S = 0.15;
 const DOUBLE_BLINK_CHANCE = 0.2;
 const DOUBLE_BLINK_GAP_S = 0.25;
-export const SMILE_GAP_S: [number, number] = [20, 40];
-const SMILE_LENGTH_S = 2.4;
-const SMILE_PEAK = 0.6;
-export const MOOD_MAX = 0.3;
-const MOOD_DRIFT_S = 6;
 export const GESTURE_GAP_S: [number, number] = [30, 60];
-/** 話している間の表情は控えめにする */
-const SPEAKING_SCALE = 0.5;
 
-export type IdleFrame = {
+export type Face = { happy: number; relaxed: number; sad: number; surprised: number };
+
+export const BASE_FACE: Face = { happy: 0.15, relaxed: 0.15, sad: 0, surprised: 0 };
+/** 返事の動きのカテゴリごとの表情。convo の web/static/avatar.js の MOODS と同じ値にして、同じ返事で同じ顔にする */
+export const REPLY_FACES: Record<string, Face> = {
+	neutral: { happy: 0.2, relaxed: 0, sad: 0, surprised: 0 },
+	happy: { happy: 0.6, relaxed: 0, sad: 0, surprised: 0 },
+	dance: { happy: 0.8, relaxed: 0, sad: 0, surprised: 0 },
+	encouraging: { happy: 0.45, relaxed: 0, sad: 0, surprised: 0 },
+	greeting: { happy: 0.5, relaxed: 0, sad: 0, surprised: 0 },
+	surprised: { happy: 0, relaxed: 0, sad: 0, surprised: 0.7 },
+	thinking: { happy: 0, relaxed: 0.15, sad: 0.2, surprised: 0 }
+};
+/** 表情を寄せる速さ（時定数、秒）。戻るときはゆっくり */
+const FACE_IN_S = 0.1;
+const FACE_OUT_S = 0.35;
+/** 返事の動きが届いても話し始めず動きもしないとき（その種類の動きが無いなど）、この秒数で戻す */
+const REPLY_START_LIMIT_S = 3;
+
+export type IdleFrame = Face & {
 	blink: number;
-	happy: number;
-	relaxed: number;
 	/** この時刻にしぐさを1つ始める */
 	gesture: boolean;
 };
@@ -30,6 +40,8 @@ export type IdleInput = {
 	speaking: boolean;
 	/** 返事の動きやしぐさを流している間 */
 	moving: boolean;
+	/** このフレームで返事の動きが届いたときだけ、そのカテゴリ */
+	reply?: string;
 };
 
 export function createIdlePlanner(
@@ -37,30 +49,31 @@ export function createIdlePlanner(
 ) {
 	const random = options.random ?? Math.random;
 	const between = ([min, max]: [number, number]) => min + random() * (max - min);
-	let started: number | undefined;
+	let last: number | undefined;
 	let nextBlink = 0;
 	let blinkAt = Number.NEGATIVE_INFINITY;
 	let secondBlinkAt = Number.NEGATIVE_INFINITY;
-	let nextSmile = 0;
-	let smileAt = Number.NEGATIVE_INFINITY;
 	let nextGesture = 0;
-	let moodFrom = { happy: 0.1, relaxed: 0.15 };
-	let moodTo = { happy: 0.1, relaxed: 0.15 };
-	let moodAt = 0;
+	let face: Face = { ...BASE_FACE };
+	let replyFace: Face | undefined;
+	/** 返事が届いてから、話すか動くのを一度でも見たか（届いた直後に戻ってしまわないように） */
+	let replyStarted = false;
+	let replyAt = 0;
 
 	const pulse = (now: number, at: number, length: number) => {
 		const t = (now - at) / length;
 		return t < 0 || t > 1 ? 0 : Math.sin(Math.PI * t);
 	};
 
-	return function step({ now, speaking, moving }: IdleInput): IdleFrame {
-		if (started === undefined) {
-			started = now;
+	return function step({ now, speaking, moving, reply }: IdleInput): IdleFrame {
+		if (last === undefined) {
+			last = now;
 			nextBlink = now + between(BLINK_GAP_S);
-			nextSmile = now + between(SMILE_GAP_S);
 			nextGesture = now + between(GESTURE_GAP_S);
-			moodAt = now;
 		}
+		const dt = Math.max(0, now - last);
+		last = now;
+
 		// まばたき（ときどき2回続ける）
 		if (now >= nextBlink) {
 			blinkAt = now;
@@ -68,30 +81,31 @@ export function createIdlePlanner(
 				random() < DOUBLE_BLINK_CHANCE ? now + DOUBLE_BLINK_GAP_S : Number.NEGATIVE_INFINITY;
 			nextBlink = now + between(BLINK_GAP_S);
 		}
-		const blink = Math.max(
+		let blink = Math.max(
 			pulse(now, blinkAt, BLINK_LENGTH_S),
 			pulse(now, secondBlinkAt, BLINK_LENGTH_S)
 		);
 
-		// 表情はゆっくり次の値へ移り、ときどきほほえむ
-		if (now - moodAt >= MOOD_DRIFT_S) {
-			moodFrom = moodTo;
-			moodTo = { happy: random() * MOOD_MAX, relaxed: random() * MOOD_MAX };
-			moodAt = now;
+		if (reply !== undefined) {
+			replyFace = REPLY_FACES[reply] ?? REPLY_FACES.neutral;
+			replyStarted = false;
+			replyAt = now;
 		}
-		const k = Math.min(1, (now - moodAt) / MOOD_DRIFT_S);
-		const ease = k * k * (3 - 2 * k);
-		let happy = moodFrom.happy + (moodTo.happy - moodFrom.happy) * ease;
-		let relaxed = moodFrom.relaxed + (moodTo.relaxed - moodFrom.relaxed) * ease;
-		if (now >= nextSmile) {
-			smileAt = now;
-			nextSmile = now + between(SMILE_GAP_S);
+		if (replyFace) {
+			if (speaking || moving) replyStarted = true;
+			else if (replyStarted || now - replyAt > REPLY_START_LIMIT_S) replyFace = undefined;
 		}
-		happy = Math.max(happy, SMILE_PEAK * pulse(now, smileAt, SMILE_LENGTH_S));
-		if (speaking) {
-			happy *= SPEAKING_SCALE;
-			relaxed *= SPEAKING_SCALE;
-		}
+		const target = replyFace ?? BASE_FACE;
+		const k = 1 - Math.exp(-dt / (replyFace ? FACE_IN_S : FACE_OUT_S));
+		face = {
+			happy: face.happy + (target.happy - face.happy) * k,
+			relaxed: face.relaxed + (target.relaxed - face.relaxed) * k,
+			sad: face.sad + (target.sad - face.sad) * k,
+			surprised: face.surprised + (target.surprised - face.surprised) * k
+		};
+		// 笑顔で細くなった目にまばたきを重ねると潰れすぎる。ふだんの微笑みでは弱めない
+		const eyes = face.happy + face.relaxed - (BASE_FACE.happy + BASE_FACE.relaxed);
+		blink *= 1 - Math.min(1, Math.max(0, eyes));
 
 		// しぐさは話していない状態が続いたときだけ。話したり動いたりしたら数え直す
 		let gesture = false;
@@ -101,6 +115,6 @@ export function createIdlePlanner(
 			gesture = !options.reducedMotion;
 			nextGesture = now + between(GESTURE_GAP_S);
 		}
-		return { blink, happy, relaxed, gesture };
+		return { ...face, blink, gesture };
 	};
 }

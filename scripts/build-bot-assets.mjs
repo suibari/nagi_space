@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // botたんの3Dモデルと動きを、置き場（BOT_ASSETS_BASE_URL）に置く形にまとめる（design.md D7）。
 //   node scripts/build-bot-assets.mjs <bot-tan-convo のフォルダ> <出力先>
-// 出力: bot-tan.vrm, motions/<カテゴリ>/*.vrma（6本まで）, manifest.json
+// 出力: bot-tan.vrm, motions/<カテゴリ>/*.vrma（30本まで）, manifest.json
 // 置き場は、Nagi Space の origin から読めるよう CORS を許可しておく。
 import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const PER = 6;
+const PER = 30;
 const CATEGORIES = [
 	'idle',
 	'neutral',
