@@ -1,6 +1,7 @@
 import { TrackSource } from 'livekit-server-sdk';
-import { describe, expect, it } from 'vitest';
-import { grantsFor, participantMetadata, withRole } from './livekit';
+import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_LIMITS } from './limits';
+import { CONTROL_TOPIC, SpaceRooms, grantsFor, participantMetadata, withRole } from './livekit';
 
 describe('grantsFor', () => {
 	it('ホストとスピーカーはマイクだけを送れる', () => {
@@ -50,5 +51,21 @@ describe('participantMetadata', () => {
 			avatar: 'https://cdn.test/a.jpg'
 		});
 		expect(JSON.parse(withRole('not json', 'speaker'))).toEqual({ role: 'speaker' });
+	});
+});
+
+describe('SpaceRooms.notifyAll', () => {
+	it('宛先を付けずに入室者全員へ制御の通知を送る（PART-11）', async () => {
+		const rooms = new SpaceRooms(
+			{ url: 'wss://livekit.example', apiKey: 'key', apiSecret: 'secret' },
+			DEFAULT_LIMITS
+		);
+		const sendData = vi.spyOn(rooms.rooms, 'sendData').mockResolvedValue(undefined);
+		await rooms.notifyAll('room', { type: 'stage.changed' });
+		expect(sendData).toHaveBeenCalledTimes(1);
+		const [room, payload, , options] = sendData.mock.calls[0];
+		expect(room).toBe('room');
+		expect(JSON.parse(new TextDecoder().decode(payload))).toEqual({ type: 'stage.changed' });
+		expect(options).toEqual({ topic: CONTROL_TOPIC });
 	});
 });

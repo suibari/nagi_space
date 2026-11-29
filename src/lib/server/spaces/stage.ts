@@ -8,9 +8,17 @@ const requestPrefix = (id: string) => `space:req:${id}:`;
 const offerKey = (id: string, did: string) => `space:offer:${id}:${did}`;
 const roleKey = (id: string, did: string) => `space:role:${id}:${did}`;
 const banKey = (id: string, did: string) => `space:ban:${id}:${did}`;
+const requestsClosedKey = (id: string) => `space:requests-closed:${id}`;
 
 export type StageError =
-	'notListener' | 'noRequest' | 'noOffer' | 'speakersFull' | 'notPresent' | 'notSpeaking';
+	| 'notListener'
+	| 'noRequest'
+	| 'noOffer'
+	| 'speakersFull'
+	| 'notPresent'
+	| 'notSpeaking'
+	| 'requestsClosed'
+	| 'notPublic';
 export type StageResult = { ok: true } | { ok: false; error: StageError };
 export type Offer = 'approved' | 'invited';
 
@@ -35,8 +43,31 @@ export class Stage {
 
 	async request(space: Space, did: string, name: string): Promise<StageResult> {
 		if ((await this.roleOf(space, did)) !== 'listener') return { ok: false, error: 'notListener' };
+		if (!(await this.requestsOpen(space))) return { ok: false, error: 'requestsClosed' };
 		await this.store.set(requestPrefix(space.id) + did, name);
 		await this.#notifyHost(space);
+		return { ok: true };
+	}
+
+	/** 参加希望を受け付けているか（PART-11）。キーが無ければ受け付ける。 */
+	async requestsOpen(space: Space): Promise<boolean> {
+		return (await this.store.get(requestsClosedKey(space.id))) === undefined;
+	}
+
+	/**
+	 * ホストが参加希望の受け付けを切り替える（PART-11・PART-12）。止めるときは届いているリクエストを
+	 * 取り下げ扱いにするが、承認・招待の申し出は残す。全員の画面が状態を取り直す。
+	 */
+	async setRequestsOpen(space: Space, open: boolean): Promise<StageResult> {
+		if (space.kind !== 'public') return { ok: false, error: 'notPublic' };
+		if (open) {
+			await this.store.del(requestsClosedKey(space.id));
+		} else {
+			await this.store.set(requestsClosedKey(space.id), '1');
+			const rows = await this.store.list(requestPrefix(space.id));
+			if (rows.length) await this.store.del(...rows.map((row) => row.key));
+		}
+		await this.rooms.notifyAll(space.id, { type: 'stage.changed' }).catch(() => undefined);
 		return { ok: true };
 	}
 
@@ -159,7 +190,7 @@ export class Stage {
 			...(await this.store.list(`space:role:${spaceId}:`)),
 			...(await this.store.list(`space:ban:${spaceId}:`))
 		];
-		await this.store.del(...rows.map((row) => row.key));
+		await this.store.del(...rows.map((row) => row.key), requestsClosedKey(spaceId));
 	}
 
 	async #notifyHost(space: Space) {

@@ -6,6 +6,7 @@ import {
 	type Participant,
 	type RemoteTrack
 } from 'livekit-client';
+import { JoinFilter } from './sounds.ts';
 
 export type Role = 'host' | 'speaker' | 'listener' | 'bot';
 
@@ -70,15 +71,24 @@ export class SpaceConnection {
 	/** 字幕（TRANS-01・03）と botたんの動き（BOT-05）を受けたときに呼ぶ */
 	onCaption?: (message: unknown) => void;
 	onBot?: (message: unknown) => void;
+	/** ほかの人が入室したときに呼ぶ（入室の効果音。SOUND-01・02） */
+	onJoin?: (identity: string) => void;
 
 	readonly #room = new Room({ adaptiveStream: true, dynacast: true });
 	readonly #audio = new Map<string, HTMLMediaElement>();
+	readonly #joins = new JoinFilter();
 
 	constructor(private readonly audioContainer: HTMLElement) {
 		const refresh = () => this.#refresh();
 		this.#room
-			.on(RoomEvent.ParticipantConnected, refresh)
-			.on(RoomEvent.ParticipantDisconnected, refresh)
+			.on(RoomEvent.ParticipantConnected, (participant) => {
+				if (this.#joins.shouldSound(participant.identity)) this.onJoin?.(participant.identity);
+				refresh();
+			})
+			.on(RoomEvent.ParticipantDisconnected, (participant) => {
+				this.#joins.left(participant.identity);
+				refresh();
+			})
 			.on(RoomEvent.ParticipantMetadataChanged, refresh)
 			.on(RoomEvent.ParticipantPermissionsChanged, refresh)
 			.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
@@ -136,11 +146,17 @@ export class SpaceConnection {
 			});
 	}
 
+	/** 自分の参加者ID（DID）。自分のコメントや絵文字で効果音を鳴らさないのに使う（SOUND-02） */
+	get localIdentity(): string {
+		return this.#room.localParticipant.identity;
+	}
+
 	async connect(url: string, token: string): Promise<void> {
 		this.state = 'connecting';
 		await this.#room.connect(url, token, { autoSubscribe: true });
 		this.state = 'connected';
 		this.canPlayAudio = this.#room.canPlaybackAudio;
+		this.#joins.ready();
 		this.#refresh();
 	}
 

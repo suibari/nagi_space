@@ -94,6 +94,7 @@ const ja = {
 		loginToJoin: 'ログインして参加する',
 		unregistered: 'Nagi に登録すると、この Space に入れます。',
 		startAudio: 'タップして音声を聞く',
+		sounds: '効果音',
 		end: 'Space を終了する',
 		shareFailed: 'Nagi へのシェアに失敗しました。Space は続いています。',
 		stage: {
@@ -118,6 +119,9 @@ const ja = {
 			kick: '退室させる',
 			kickConfirm: 'この Space から退室させ、再入室も禁止します。',
 			kickCancel: 'やめる',
+			acceptRequests: '参加希望を受け付ける',
+			requestsClosedHost: '参加希望を止めています。聴衆を招待することはできます。',
+			requestsClosed: '今は参加希望を受け付けていません。',
 			failed: '操作できませんでした。もう一度お試しください。'
 		},
 		shareRetry: 'もう一度シェアする',
@@ -204,12 +208,12 @@ const ja = {
 			{
 				icon: 'headphones',
 				title: '聴く',
-				body: '一覧から Space を選ぶと、入室してすぐ聴けます。音が出ないときは「タップして音声を聞く」を押してください。'
+				body: '一覧から Space を選ぶと、入室してすぐ聴けます。音が出ないときは「タップして音声を聞く」を押してください。誰かの入室・コメント・絵文字は短い効果音で知らせます。効果音はタイトルの下のスピーカーのボタンでオフにできます。'
 			},
 			{
 				icon: 'hand',
 				title: '話す',
-				body: '下の「リクエスト」でホストに発話をリクエストし、承認されるとスピーカーになれます。マイクはいつでもミュートできます。'
+				body: '下の「リクエスト」でホストに発話をリクエストし、承認されるとスピーカーになれます。ホストが参加希望を止めている間は、ホストからの招待でだけスピーカーになれます。マイクはいつでもミュートできます。'
 			},
 			{
 				icon: 'smile',
@@ -451,6 +455,7 @@ const en: typeof ja = {
 		loginToJoin: 'Log in to join',
 		unregistered: 'Join Nagi to enter this Space.',
 		startAudio: 'Tap to hear audio',
+		sounds: 'Sound effects',
 		end: 'End Space',
 		shareFailed: 'Could not share to Nagi. Your Space is still live.',
 		stage: {
@@ -475,6 +480,9 @@ const en: typeof ja = {
 			kick: 'Remove',
 			kickConfirm: 'Remove from this Space and block them from rejoining.',
 			kickCancel: 'Cancel',
+			acceptRequests: 'Accept speaking requests',
+			requestsClosedHost: 'Speaking requests are off. You can still invite listeners.',
+			requestsClosed: 'The host is not taking speaking requests right now.',
 			failed: 'Something went wrong. Please try again.'
 		},
 		shareRetry: 'Try sharing again',
@@ -561,12 +569,12 @@ const en: typeof ja = {
 			{
 				icon: 'headphones',
 				title: 'Listen',
-				body: 'Pick a Space from the list and you can listen right away. If you hear nothing, tap "Tap to hear audio".'
+				body: 'Pick a Space from the list and you can listen right away. If you hear nothing, tap "Tap to hear audio". Short sounds let you know when someone joins, comments, or reacts. Turn them off with the speaker button under the title.'
 			},
 			{
 				icon: 'hand',
 				title: 'Speak',
-				body: 'Use "Request" at the bottom to ask the host. Once approved, you become a speaker. You can mute your mic at any time.'
+				body: 'Use "Request" at the bottom to ask the host. Once approved, you become a speaker. While the host has turned requests off, you can only become a speaker by invitation. You can mute your mic at any time.'
 			},
 			{
 				icon: 'smile',

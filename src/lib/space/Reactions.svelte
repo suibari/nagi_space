@@ -36,7 +36,8 @@
 		locale,
 		mutedDids,
 		allowComments,
-		open = $bindable(false)
+		open = $bindable(false),
+		onshown
 	}: {
 		spaceId: string;
 		connection: SpaceConnection;
@@ -45,6 +46,8 @@
 		/** botたんSpace ではコメントを出さない（COMM-01） */
 		allowComments: boolean;
 		open?: boolean;
+		/** ミュートの除外を通って画面に出したときに呼ぶ（効果音。SOUND-01・02） */
+		onshown?: (kind: 'reaction' | 'comment', fromDid: string) => void;
 	} = $props();
 	const t = $derived(messages[locale].space.emoji);
 	const tc = $derived(messages[locale].space.comment);
@@ -79,6 +82,7 @@
 		// 表示が終わったら消す。保存はしない（REACT-04・COMM-04）
 		shown = [...shown.slice(-(MAX_SHOWN - 1)), item];
 		setTimeout(() => (shown = shown.filter((s) => s.id !== item.id)), SHOW_MS);
+		onshown?.(content.text ? 'comment' : 'reaction', from.did);
 	}
 
 	onMount(() => {

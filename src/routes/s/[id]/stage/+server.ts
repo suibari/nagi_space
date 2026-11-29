@@ -24,6 +24,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 			role,
 			requested: await stage.hasRequest(space, did),
 			offer: (await stage.offerOf(space, did)) ?? null,
+			requestsOpen: await stage.requestsOpen(space),
 			requests: role === 'host' ? await stage.listRequests(space) : []
 		},
 		{ headers: { 'cache-control': 'no-store' } }
@@ -40,10 +41,13 @@ type Action =
 	| 'invite'
 	| 'revoke'
 	| 'mute'
-	| 'kick';
+	| 'kick'
+	| 'openRequests'
+	| 'closeRequests';
 const HOST_ACTIONS: Action[] = ['approve', 'invite', 'revoke', 'mute', 'kick'];
+const HOST_SETTINGS: Action[] = ['openRequests', 'closeRequests'];
 
-/** 発話のリクエスト・承認・招待・受け入れ・聴衆へ戻る・ホストのモデレーション（PART-03・04・06）。 */
+/** 発話のリクエスト・承認・招待・受け入れ・聴衆へ戻る・ホストのモデレーションと参加希望の受け付けの切り替え（PART-03・04・06・11）。 */
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const did = requireNagiUser(locals);
 	const space = await liveSpaceFor(params.id, did);
@@ -52,7 +56,9 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const action = body.action;
 	if (!action) error(400, 'action is required');
 	const isHost = space.hostDid === did;
-	if (HOST_ACTIONS.includes(action) && !isHost) error(403, 'Only the host can do this');
+	if ((HOST_ACTIONS.includes(action) || HOST_SETTINGS.includes(action)) && !isHost) {
+		error(403, 'Only the host can do this');
+	}
 	const target = typeof body.target === 'string' ? body.target : '';
 	if (HOST_ACTIONS.includes(action) && (!target || target === space.hostDid)) {
 		error(400, 'target is required');
@@ -69,7 +75,9 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		invite: () => stage.invite(space, target),
 		revoke: () => stage.demote(space, target),
 		mute: () => stage.mute(space, target),
-		kick: () => stage.kick(space, target)
+		kick: () => stage.kick(space, target),
+		openRequests: () => stage.setRequestsOpen(space, true),
+		closeRequests: () => stage.setRequestsOpen(space, false)
 	};
 	if (!run[action]) error(400, 'Unknown action');
 	const result = await run[action]();

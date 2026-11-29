@@ -6,14 +6,21 @@
 	import { messages, type Locale } from '#lib/i18n/messages.ts';
 	import Avatar from '#lib/ui/Avatar.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import Spinner from '#lib/ui/Spinner.svelte';
 	import type { SpaceConnection } from './room.svelte.ts';
 	import type { StageModel } from './stage.svelte.ts';
 
 	let {
 		stage,
 		connection,
-		locale
-	}: { stage: StageModel; connection: SpaceConnection; locale: Locale } = $props();
+		locale,
+		kind = 'public'
+	}: {
+		stage: StageModel;
+		connection: SpaceConnection;
+		locale: Locale;
+		kind?: 'public' | 'bot';
+	} = $props();
 	const t = $derived(messages[locale].space.stage);
 
 	let inviteAccepted = $state(false);
@@ -82,11 +89,38 @@
 				</div>
 			{:else if current.requested}
 				<p class="text-muted" role="status">{t.requested}</p>
+			{:else if !current.requestsOpen && !current.offer}
+				<p class="text-muted" role="status" data-testid="requests-closed">{t.requestsClosed}</p>
 			{/if}
 		{:else if current.role === 'host'}
 			<div class="card flex flex-col gap-4 p-4">
 				<div>
-					<h3 class="font-bold text-strong">{t.requests}</h3>
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<h3 class="font-bold text-strong">{t.requests}</h3>
+						{#if kind === 'public'}
+							<label class="flex items-center gap-2" data-testid="requests-toggle">
+								{#if stage.isPending('openRequests') || stage.isPending('closeRequests')}
+									<Spinner size="sm" decorative />
+								{/if}
+								<span>{t.acceptRequests}</span>
+								<input
+									type="checkbox"
+									role="switch"
+									checked={current.requestsOpen}
+									disabled={!!stage.pending?.endsWith('Requests')}
+									onchange={async (event) => {
+										const input = event.currentTarget;
+										await stage.act(input.checked ? 'openRequests' : 'closeRequests');
+										// 失敗したときは、取り直した状態に戻す
+										input.checked = stage.state?.requestsOpen ?? true;
+									}}
+								/>
+							</label>
+						{/if}
+					</div>
+					{#if !current.requestsOpen}
+						<p class="mt-1 text-muted">{t.requestsClosedHost}</p>
+					{/if}
 					<ul class="mt-2 flex flex-col gap-2" data-testid="requests">
 						{#each current.requests as request (request.did)}
 							<li class="flex items-center justify-between gap-2" data-did={request.did}>

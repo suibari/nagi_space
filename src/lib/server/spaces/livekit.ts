@@ -140,6 +140,11 @@ export class SpaceRooms {
 		);
 	}
 
+	/** 入室者全員へ制御の通知を送る（参加希望の受け付けの切り替え。PART-11）。 */
+	async notifyAll(spaceId: string, message: ControlMessage): Promise<void> {
+		await this.broadcast(spaceId, CONTROL_TOPIC, message);
+	}
+
 	async issueToken(input: {
 		space: Space;
 		did: string;
