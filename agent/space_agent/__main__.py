@@ -1,4 +1,4 @@
-"""space-agent の本体。Nagi Space と数秒ごとに同期し、開催中の Space の字幕と botたんを受け持つ。
+"""space-agent の本体。Nagi Space と同期し、開催中の Space の字幕と botたんを受け持つ。
 
   SPACE_API_URL=… AGENT_SECRET=… CONVO_URL=http://127.0.0.1:8771 CONVO_LOGIN=… python -m space_agent
 """
@@ -16,6 +16,7 @@ from aiohttp import web
 from .config import Config
 from .convo import Capacity, ConvoClient
 from .context import ContextClient
+from .rooms import RoomWatcher
 from .space import SpaceWorker
 
 
@@ -25,12 +26,19 @@ def log(msg: str) -> None:
 
 class Agent:
     def __init__(self, cfg: Config, http: aiohttp.ClientSession, convo: ConvoClient,
-                 worker_factory=SpaceWorker) -> None:
+                 worker_factory=SpaceWorker, rooms: RoomWatcher | None = None) -> None:
         self.cfg, self.http, self.convo, self.worker_factory = cfg, http, convo, worker_factory
         self.contexts = ContextClient(http, cfg.space_api_url, cfg.agent_secret, log) if http is not None else None
+        if rooms is None and http is not None and cfg.livekit_api_key and cfg.livekit_api_secret:
+            rooms = RoomWatcher(http, cfg.livekit_api_key, cfg.livekit_api_secret)
+        self.rooms = rooms
+        self.livekit_url: str | None = None
+        self.rooms_warned = False
         self.workers: dict[str, SpaceWorker] = {}
         self.stopping: set[asyncio.Task] = set()
         self.last_sync_ok = 0.0
+        self.synced_once = False
+        self.reported: Capacity | None = None
 
     async def capacity(self) -> Capacity:
         try:
@@ -39,16 +47,39 @@ class Agent:
             log(f"⚠ convo に届かない: {type(e).__name__}")
             return Capacity(0, 0, 0, 0)
 
-    async def sync(self) -> dict:
-        cap = await self.capacity()
+    async def should_sync(self, cap: Capacity) -> bool:
+        """design D1 の条件。迷うときは同期する側に倒す。"""
+        if not self.synced_once or self.workers or cap != self.reported:
+            return True
+        if time.monotonic() - self.last_sync_ok >= self.cfg.idle_sync_interval_s:
+            return True
+        if self.rooms is None or not self.livekit_url:
+            return True
+        try:
+            found = await self.rooms.any_room(self.livekit_url)
+        except Exception as e:
+            if not self.rooms_warned:
+                log(f"⚠ LiveKit の room を確かめられない（同期を間引かない）: {type(e).__name__}: {e}")
+                self.rooms_warned = True
+            return True
+        self.rooms_warned = False
+        return found
+
+    async def sync(self, cap: Capacity) -> dict:
         report = {"bot": {"free": cap.bot_free, "max": cap.bot_max},
                   "captions": {"free": cap.captions_free, "max": cap.captions_max}}
+        if self.synced_once:
+            # 集計を時間で重み付けするため（design D3）
+            report["elapsedS"] = round(time.monotonic() - self.last_sync_ok, 1)
         async with self.http.post(f"{self.cfg.space_api_url}/agent/sync", json=report,
                                   headers={"Authorization": f"Bearer {self.cfg.agent_secret}"},
                                   timeout=aiohttp.ClientTimeout(total=10)) as r:
             r.raise_for_status()
             body = await r.json()
         self.last_sync_ok = time.monotonic()
+        self.synced_once = True
+        self.reported = cap
+        self.livekit_url = body.get("livekitUrl") or self.livekit_url
         return body
 
     async def reconcile(self, body: dict, captions_max: int) -> None:
@@ -74,9 +105,10 @@ class Agent:
     async def run(self) -> None:
         while True:
             try:
-                body = await self.sync()
                 cap = await self.capacity()
-                await self.reconcile(body, max(cap.captions_max, len(self.workers)))
+                if await self.should_sync(cap):
+                    body = await self.sync(cap)
+                    await self.reconcile(body, max(cap.captions_max, len(self.workers)))
             except Exception as e:
                 log(f"⚠ 同期に失敗: {type(e).__name__}: {e}")
             await asyncio.sleep(self.cfg.sync_interval_s)
@@ -108,7 +140,8 @@ async def main() -> None:
     async with aiohttp.ClientSession() as http:
         agent = Agent(cfg, http, ConvoClient(http, cfg.convo_url, cfg.convo_login, cfg.barge_confirm_ms))
         runner = await serve_health(agent, cfg.health_port) if cfg.health_port else None
-        log(f"space-agent を始めた（{cfg.space_api_url}）")
+        log(f"space-agent を始めた（{cfg.space_api_url}、"
+            f"{'room が無いあいだは同期を間引く' if agent.rooms else 'LiveKit の鍵が無いので同期を間引かない'}）")
         try:
             await agent.run()
         finally:

@@ -18,8 +18,8 @@ export type BotUsageHour = {
 export type BotRejection = 'bot_space' | 'invite';
 
 export interface BotUsageStore {
-	/** space-agent の通知1回分を足す。上限0は convo に届かない状態として数える。 */
-	sample(used: number, max: number): Promise<void>;
+	/** space-agent の通知1回分を、weight 回分として足す。上限0は convo に届かない状態として数える。 */
+	sample(used: number, max: number, weight?: number): Promise<void>;
 	reject(kind: BotRejection): Promise<void>;
 	/** since 以降（90日より前は除く）の集計を時の昇順で返す。 */
 	list(since: Date): Promise<BotUsageHour[]>;
@@ -40,8 +40,8 @@ type Row = {
 export class PostgrestBotUsageStore implements BotUsageStore {
 	constructor(private readonly rpc: PostgrestRpc) {}
 
-	async sample(used: number, max: number) {
-		await this.rpc('bot_usage_sample', { p_used: used, p_max: max });
+	async sample(used: number, max: number, weight = 1) {
+		await this.rpc('bot_usage_sample', { p_used: used, p_max: max, p_weight: weight });
 	}
 
 	async reject(kind: BotRejection) {

@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BotUsageStore } from '../ops/botUsage';
 import type { KeyValueStore } from '../store/types';
 import { CAPACITY_KEY } from './capacity';
-import { agentToken, isAgentRequest, parseAgentReport, recordAgentReport } from './agent';
+import {
+	agentToken,
+	isAgentRequest,
+	parseAgentReport,
+	recordAgentReport,
+	sampleWeight
+} from './agent';
 
 describe('isAgentRequest', () => {
 	it('共有の秘密が一致したときだけ通す', () => {
@@ -25,6 +31,10 @@ describe('parseAgentReport', () => {
 			parseAgentReport({ bot: { free: -1, max: 2 }, captions: { free: 0, max: 6 } })?.bot.free
 		).toBe(0);
 		expect(parseAgentReport({ bot: { free: 'x' } })).toBeUndefined();
+		const counts = { bot: { free: 1, max: 2 }, captions: { free: 5, max: 6 } };
+		expect(parseAgentReport({ ...counts, elapsedS: 3.1 })?.elapsedS).toBe(3.1);
+		expect(parseAgentReport({ ...counts, elapsedS: -1 })?.elapsedS).toBeUndefined();
+		expect(parseAgentReport({ ...counts, elapsedS: 'x' })?.elapsedS).toBeUndefined();
 	});
 });
 
@@ -66,16 +76,21 @@ describe('recordAgentReport', () => {
 
 	it('空きを保存し、使用数と上限を1時間ごとの集計に足す（OPS-03）', async () => {
 		const { values, store } = fakeStore();
-		const samples: Array<[number, number]> = [];
+		const samples: Array<[number, number, number?]> = [];
 		const botUsage = {
-			sample: async (used: number, max: number) => void samples.push([used, max])
+			sample: async (used: number, max: number, weight?: number) =>
+				void samples.push([used, max, weight])
 		} as unknown as BotUsageStore;
 		await recordAgentReport(store, report, botUsage);
 		expect(JSON.parse(values.get(CAPACITY_KEY)!)).toMatchObject({
 			freeSessions: 1,
 			maxSessions: 3
 		});
-		expect(samples).toEqual([[2, 3]]);
+		await recordAgentReport(store, { ...report, elapsedS: 60.2 }, botUsage);
+		expect(samples).toEqual([
+			[2, 3, 1],
+			[2, 3, 20]
+		]);
 	});
 
 	it('集計に失敗しても空きは保存し、例外を投げない', async () => {
@@ -89,5 +104,16 @@ describe('recordAgentReport', () => {
 		await expect(recordAgentReport(store, report, botUsage)).resolves.toBeUndefined();
 		expect(values.has(CAPACITY_KEY)).toBe(true);
 		warn.mockRestore();
+	});
+});
+
+describe('sampleWeight', () => {
+	const counts = { bot: { free: 1, max: 2 }, captions: { free: 5, max: 6 } };
+	it('3秒を1つとし、1〜30に収める（OPS-03）', () => {
+		expect(sampleWeight(counts)).toBe(1);
+		expect(sampleWeight({ ...counts, elapsedS: 3.2 })).toBe(1);
+		expect(sampleWeight({ ...counts, elapsedS: 0.5 })).toBe(1);
+		expect(sampleWeight({ ...counts, elapsedS: 60 })).toBe(20);
+		expect(sampleWeight({ ...counts, elapsedS: 3600 })).toBe(30);
 	});
 });

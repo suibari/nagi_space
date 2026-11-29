@@ -9,8 +9,14 @@ import { CAPACITY_KEY } from './capacity';
 
 /** 字幕用の space-agent の参加者ID（画面に出さない。design.md D5） */
 export const CAPTIONS_IDENTITY = 'agent:captions';
-/** space-agent の通知が途絶えたとみなすまでの秒数（BOT-06） */
-export const AGENT_STALE_SECONDS = 15;
+/**
+ * space-agent の通知が途絶えたとみなすまでの秒数（BOT-06）。何も無いときの同期は60秒ごとなので、
+ * 1回の失敗を見込んだ余裕を持たせる（reduce-agent-sync-requests design D2）。
+ */
+export const AGENT_STALE_SECONDS = 90;
+/** 集計の通知1回を何秒分とみなすか。これまでの3秒ごとの同期に合わせる（design D3） */
+const SAMPLE_SECONDS = 3;
+const MAX_SAMPLE_WEIGHT = AGENT_STALE_SECONDS / SAMPLE_SECONDS;
 const TOKEN_TTL_SECONDS = 60 * 60;
 
 const botKey = (spaceId: string) => `space:bot:${spaceId}`;
@@ -26,6 +32,8 @@ export function isAgentRequest(header: string | null, secret: string | undefined
 export type AgentReport = {
 	bot: { free: number; max: number };
 	captions: { free: number; max: number };
+	/** 前回の同期からの秒数。起動後の最初の同期では無い */
+	elapsedS?: number;
 };
 
 export function parseAgentReport(body: unknown): AgentReport | undefined {
@@ -36,7 +44,17 @@ export function parseAgentReport(body: unknown): AgentReport | undefined {
 			: undefined;
 	const bot = pick(value.bot);
 	const captions = pick(value.captions);
-	return bot && captions ? { bot, captions } : undefined;
+	if (!bot || !captions) return undefined;
+	const elapsed = (body as { elapsedS?: unknown } | null)?.elapsedS;
+	return typeof elapsed === 'number' && Number.isFinite(elapsed) && elapsed > 0
+		? { bot, captions, elapsedS: elapsed }
+		: { bot, captions };
+}
+
+/** 通知1回の集計の重み。同期の間隔が変わっても平均が偏らないよう、3秒を1つとする（OPS-03） */
+export function sampleWeight(report: AgentReport): number {
+	if (report.elapsedS === undefined) return 1;
+	return Math.min(MAX_SAMPLE_WEIGHT, Math.max(1, Math.round(report.elapsedS / SAMPLE_SECONDS)));
 }
 
 export type AgentJob = {
@@ -87,7 +105,7 @@ export async function recordAgentReport(
 		saveCapacity(store, report),
 		botUsage &&
 			recordUsage('bot usage sample', () =>
-				botUsage.sample(report.bot.max - report.bot.free, report.bot.max)
+				botUsage.sample(report.bot.max - report.bot.free, report.bot.max, sampleWeight(report))
 			)
 	]);
 }

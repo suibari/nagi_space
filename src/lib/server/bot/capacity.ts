@@ -1,7 +1,7 @@
 import { recordUsage, type BotRejection, type BotUsageStore } from '../ops/botUsage';
 import type { KeyValueStore } from '../store/types';
 
-/** space-agent が数秒ごとに書き込む空き状況（design.md D5）。期限が切れたら使えないとみなす。 */
+/** space-agent が同期のたびに書き込む空き状況（design.md D5）。期限が切れたら使えないとみなす。 */
 export const CAPACITY_KEY = 'bot:capacity';
 
 export type BotCapacity = { freeSessions: number; maxSessions?: number; updatedAt: string };
