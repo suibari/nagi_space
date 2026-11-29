@@ -88,6 +88,7 @@
 1. LiveKit Cloud でプロジェクトを作る（無料枠：接続時間 月5,000分・同時接続100）。
 2. Settings → Keys で API キーを作り、`LIVEKIT_URL`（`wss://<プロジェクト>.livekit.cloud`）・`LIVEKIT_API_KEY`・`LIVEKIT_API_SECRET` を控える。
 3. Settings → Webhooks に `https://nagi-space.suibari.com/livekit/webhook` を加え、署名に上で作った API キーを選ぶ。入退室と room の終了はこの Webhook で反映するので、無いと人数や「ホストの再接続を待っています」が動かない。
+4. LiveKit の接続先（`LIVEKIT_URL`）を別の事業者やセルフホストに変えたら、`src/lib/legal/privacy.ts` の外部への送信先を書き直し、`src/lib/legal/meta.ts` の最終更新日を改める（LEGAL-02）。
 
 ## 5. botたんの3Dモデルの置き場（作業2.6）
 
