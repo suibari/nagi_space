@@ -38,8 +38,26 @@ test('パブリックSpaceはタイトル入りのOGPを返し、botたんSpace�
 	expect(await ogImage(page)).toBe('http://127.0.0.1:4173/og/default.png');
 	await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Nagi Space');
 	const botImage = await (await page.request.get(`/og/s/${botId}.png`)).body();
-	const defaultImage = await (await page.request.get('/og/default.png')).body();
+	const defaultResponse = await page.request.get('/og/default.png');
+	expect(defaultResponse.status()).toBe(200);
+	expect(defaultResponse.headers()['content-type']).toBe('image/png');
+	const defaultImage = await defaultResponse.body();
 	expect(Buffer.compare(botImage, defaultImage)).toBe(0);
+	expect(Buffer.compare(await spaceImage.body(), defaultImage)).not.toBe(0);
+
+	const missingId = 'aaaaaaaaaaaa';
+	for (const url of ['/', `/s/${missingId}`]) {
+		await page.goto(url);
+		expect(await ogImage(page)).toBe('http://127.0.0.1:4173/og/default.png');
+		await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+			'content',
+			'Nagi Space'
+		);
+	}
+	const missingImage = await page.request.get(`/og/s/${missingId}.png`);
+	expect(missingImage.status()).toBe(200);
+	expect(Buffer.compare(await missingImage.body(), defaultImage)).toBe(0);
+
 	if (process.env.E2E_OG_DIR)
 		await writeFile(`${process.env.E2E_OG_DIR}/default.png`, defaultImage);
 	await cleanup(host.did, botHost.did);
