@@ -73,6 +73,9 @@ export default defineConfig({
 				CONVO_URL: 'http://127.0.0.1:8799',
 				CONVO_LOGIN: 'e2e',
 				SYNC_INTERVAL_S: '1',
+				// room の有無で同期を間引く動きも通す
+				LIVEKIT_API_KEY: e2eEnv.LIVEKIT_API_KEY,
+				LIVEKIT_API_SECRET: e2eEnv.LIVEKIT_API_SECRET,
 				AGENT_HEALTH_PORT: '8798'
 			},
 			reuseExistingServer: false

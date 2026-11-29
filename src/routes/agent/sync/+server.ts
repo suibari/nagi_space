@@ -10,8 +10,8 @@ import { getRuntime } from '#lib/server/runtime.ts';
 import type { RequestHandler } from './$types';
 
 /**
- * 自宅の space-agent との同期（design.md D5）。space-agent は数秒ごとに botたんと字幕の空きを
- * 知らせ、開催中の Space の一覧（字幕と botたんの参加者のトークン付き）を受け取る。
+ * 自宅の space-agent との同期（design.md D5）。space-agent は botたんと字幕の空きを
+ * 知らせ（間隔は reduce-agent-sync-requests design D1）、開催中の Space の一覧（字幕と botたんの参加者のトークン付き）を受け取る。
  * 自宅から外へ向かう通信だけで済むよう、space-agent の側から呼ぶ。
  */
 export const POST: RequestHandler = async ({ request }) => {

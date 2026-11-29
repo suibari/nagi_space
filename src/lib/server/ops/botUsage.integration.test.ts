@@ -24,11 +24,13 @@ describe.runIf(process.env.INTEGRATION === '1')('PostgrestBotUsageStore', () => 
 		await s.sample(1, 3);
 		await s.sample(3, 3);
 		await s.sample(5, 0);
+		// 60秒ぶりの通知は20回分として数える（reduce-agent-sync-requests design D3）
+		await s.sample(0, 3, 20);
 		await s.reject('bot_space');
 		await s.reject('invite');
 		const after = await currentHour();
 		expect(after).toBeDefined();
-		expect(after!.samples - before.samples).toBe(2);
+		expect(after!.samples - before.samples).toBe(22);
 		expect(after!.usedSum - before.usedSum).toBe(4);
 		expect(after!.fullSamples - before.fullSamples).toBe(1);
 		expect(after!.restingSamples - before.restingSamples).toBe(1);

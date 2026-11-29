@@ -53,7 +53,7 @@ set -a; . ./.env.local; set +a; npm run test:integration   # 疎通確認
 
 ## space-agent（自宅側の botたんと字幕）
 
-`agent/` は、自宅のマシンで動かす Python のプロセスです。Nagi Space と数秒ごとに同期し、開催中の Space に字幕用の参加者として入り、頼まれたら botたんとしても入ります（design.md D5）。bot-tan-convo（Nagi Space 向けの変更を入れたもの）と同じマシンで動かします。
+`agent/` は、自宅のマシンで動かす Python のプロセスです。Nagi Space と同期し、開催中の Space に字幕用の参加者として入り、頼まれたら botたんとしても入ります（design.md D5）。LiveKit に room があるあいだ・Space を受け持っているあいだ・convo の空きが変わったときは `SYNC_INTERVAL_S` ごとに、何も無いあいだは `IDLE_SYNC_INTERVAL_S` ごとに同期します（Vercel へのリクエストを減らすため。reduce-agent-sync-requests design D1）。bot-tan-convo（Nagi Space 向けの変更を入れたもの）と同じマシンで動かします。
 
 ```sh
 cd agent
@@ -62,17 +62,21 @@ SPACE_API_URL=https://<Nagi Space の origin> \
 AGENT_SECRET=<Nagi Space と同じ値> \
 CONVO_URL=http://127.0.0.1:8771 \
 CONVO_LOGIN=<convo の allowed_logins にある名前> \
+LIVEKIT_API_KEY=<Nagi Space と同じ値> \
+LIVEKIT_API_SECRET=<Nagi Space と同じ値> \
 AGENT_HEALTH_PORT=8797 \
 .venv/bin/python -m space_agent
 ```
 
-| 変数                | 内容                                                                    |
-| ------------------- | ----------------------------------------------------------------------- |
-| `SPACE_API_URL`     | Nagi Space の URL                                                       |
-| `AGENT_SECRET`      | Nagi Space の `AGENT_SECRET` と同じ値                                   |
-| `CONVO_URL`         | bot-tan-convo の URL（同じマシンの `http://127.0.0.1:8771`）            |
-| `CONVO_LOGIN`       | convo の `allowed_logins` にある名前。`Tailscale-User-Login` として送る |
-| `SYNC_INTERVAL_S`   | 同期の間隔（秒）。既定 3                                                |
-| `AGENT_HEALTH_PORT` | 死活確認（`GET /health`）の口。0 なら開かない                           |
+| 変数                                     | 内容                                                                                              |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `SPACE_API_URL`                          | Nagi Space の URL                                                                                 |
+| `AGENT_SECRET`                           | Nagi Space の `AGENT_SECRET` と同じ値                                                             |
+| `CONVO_URL`                              | bot-tan-convo の URL（同じマシンの `http://127.0.0.1:8771`）                                      |
+| `CONVO_LOGIN`                            | convo の `allowed_logins` にある名前。`Tailscale-User-Login` として送る                           |
+| `SYNC_INTERVAL_S`                        | room があるときの同期の間隔（秒）。既定 3                                                         |
+| `IDLE_SYNC_INTERVAL_S`                   | room も受け持ちも無いときの同期の間隔（秒）。既定 60。Nagi Space の空きの期限（90秒）より短くする |
+| `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | room の有無を確かめるためだけに使う。無いときは常に `SYNC_INTERVAL_S` ごとに同期する              |
+| `AGENT_HEALTH_PORT`                      | 死活確認（`GET /health`）の口。0 なら開かない                                                     |
 
 テストは `cd agent && .venv/bin/python -m pytest`。E2E（`npm run test:e2e`）は、本物の space-agent を偽の convo（`tests/e2e/fixtures/fake_convo.py`）とつないで動かします。
