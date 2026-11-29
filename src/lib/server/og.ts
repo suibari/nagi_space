@@ -1,14 +1,15 @@
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
-// Vercel の関数からは static/ を読めないため、ビルド時に埋め込む
-import iconSvg from '../../../static/icons/icon.svg?raw';
+import symbolSvg from './og-symbol.svg?raw';
+
+const graphemes = new Intl.Segmenter();
 
 /**
  * OGP の画像（LOOK-04）。Nagi（nagi_client の api/_ogp.ts）と同じく、画像に載る文字だけを
  * Noto Sans JP からサブセットで取る。取れなければ既定のフォントで描く。
  */
-async function loadFont(weight: 400 | 700, text: string) {
-	const query = `family=Noto+Sans+JP:wght@${weight}&text=${encodeURIComponent(text)}`;
+async function loadFont(family: 'Noto Sans JP' | 'Noto Emoji', weight: 400 | 700, text: string) {
+	const query = new URLSearchParams({ family: `${family}:wght@${weight}`, text });
 	const css = await fetch(`https://fonts.googleapis.com/css2?${query}`, {
 		// TTF を返させるための古い Safari の UA。satori は WOFF2 を読めない
 		headers: {
@@ -21,12 +22,25 @@ async function loadFont(weight: 400 | 700, text: string) {
 	if (!url) throw new Error('font css has no TTF source');
 	const font = await fetch(url, { signal: AbortSignal.timeout(5000) });
 	if (!font.ok) throw new Error(`font returned ${font.status}`);
-	return { name: 'Noto Sans JP', data: await font.arrayBuffer(), weight, style: 'normal' as const };
+	return { name: family, data: await font.arrayBuffer(), weight, style: 'normal' as const };
 }
 
 async function loadFonts(text: string) {
+	// ZWJ を含む絵文字の字形も取得できるよう、文字のまとまりごとに渡す。
+	const emojiText = [...graphemes.segment(text)]
+		.map(({ segment }) => segment)
+		.filter((segment) => /\p{Emoji_Presentation}|\uFE0F|\u20E3/u.test(segment))
+		.join('');
+	const emojiFont = emojiText
+		? loadFont('Noto Emoji', 400, emojiText).catch(() => undefined)
+		: undefined;
 	try {
-		return await Promise.all([loadFont(400, text), loadFont(700, text)]);
+		const fonts = await Promise.all([
+			loadFont('Noto Sans JP', 400, text),
+			loadFont('Noto Sans JP', 700, text)
+		]);
+		const emoji = await emojiFont;
+		return emoji ? [...fonts, emoji] : fonts;
 	} catch (cause) {
 		console.warn('[og] could not load fonts', cause instanceof Error ? cause.message : cause);
 		return undefined;
@@ -52,7 +66,9 @@ async function fallbackFont() {
 	return fallback;
 }
 
-const iconDataUrl = `data:image/svg+xml;base64,${Buffer.from(iconSvg).toString('base64')}`;
+const symbolDataUrl = `data:image/svg+xml;base64,${Buffer.from(symbolSvg).toString('base64')}`;
+const brand = 'Nagi Space';
+const tagline = 'Nagi のみんなと、声でおしゃべり';
 
 type Node = { type: string; props: Record<string, unknown> };
 const el = (
@@ -67,24 +83,20 @@ const el = (
 
 export type OgSpace = { title: string; hostName: string; live: boolean; locale: 'ja' | 'en' };
 
+const statusLabels = {
+	ja: { live: '開催中', ended: '終了' },
+	en: { live: 'LIVE', ended: 'Ended' }
+};
+
 /** 共通の画像、またはパブリックSpace のタイトルとホストを入れた画像。 */
 export async function renderOg(space?: OgSpace): Promise<Response> {
-	const tagline = 'Nagi のみんなと、声でおしゃべり';
-	const badge = space
-		? space.live
-			? space.locale === 'ja'
-				? '開催中'
-				: 'LIVE'
-			: space.locale === 'ja'
-				? '終了'
-				: 'Ended'
-		: '';
+	const status = space ? statusLabels[space.locale][space.live ? 'live' : 'ended'] : '';
 	const host = space
 		? space.locale === 'ja'
 			? `${space.hostName} の Space`
 			: `${space.hostName}'s Space`
 		: '';
-	const text = ['Nagi Space', tagline, space?.title ?? '', host, badge].join('');
+	const text = [brand, space?.title ?? tagline, host, status, '…'].join('');
 	const fonts = await loadFonts(text);
 	const root = el(
 		'div',
@@ -92,52 +104,90 @@ export async function renderOg(space?: OgSpace): Promise<Response> {
 			width: '100%',
 			height: '100%',
 			display: 'flex',
-			flexDirection: 'column',
-			justifyContent: 'space-between',
-			padding: '64px 72px',
-			background: 'linear-gradient(145deg, #eefbfb, #c9f1f2)',
-			color: '#2f3542',
+			alignItems: 'center',
+			justifyContent: 'center',
+			gap: 44,
+			background: 'linear-gradient(105deg, #c3edf7 0%, #e7f5f1 62%, #fff3dc 100%)',
+			color: '#173c48',
 			fontFamily: fonts ? 'Noto Sans JP' : undefined
 		},
 		[
-			el('div', { display: 'flex', alignItems: 'center', gap: '20px' }, [
-				el('img', { width: '88px', height: '88px' }, undefined, {
-					src: iconDataUrl,
-					width: 88,
-					height: 88
-				}),
-				el('div', { fontSize: '44px', fontWeight: 700, color: '#007b7e' }, 'Nagi Space')
-			]),
-			space
-				? el('div', { display: 'flex', flexDirection: 'column', gap: '18px' }, [
-						badge
-							? el(
+			el('img', { flexShrink: 0 }, undefined, {
+				src: symbolDataUrl,
+				width: 380,
+				height: 349
+			}),
+			el(
+				'div',
+				{ display: 'flex', flexDirection: 'column', gap: 16, width: 600, flexShrink: 0 },
+				space
+					? [
+							el('div', { fontSize: 32, fontWeight: 700, color: '#167887' }, brand),
+							el(
+								'div',
+								{
+									display: 'block',
+									width: '100%',
+									fontSize: 52,
+									fontWeight: 700,
+									lineHeight: 1.24,
+									wordBreak: 'break-all',
+									textWrap: 'pretty',
+									lineClamp: 3,
+									overflow: 'hidden'
+								},
+								space.title
+							),
+							el('div', { display: 'flex', alignItems: 'center', gap: 18, marginTop: 8 }, [
+								el(
+									'div',
+									{
+										display: 'block',
+										fontSize: 30,
+										whiteSpace: 'nowrap',
+										maxWidth: 455,
+										overflow: 'hidden',
+										textOverflow: 'ellipsis'
+									},
+									host
+								),
+								el(
 									'div',
 									{
 										display: 'flex',
-										alignSelf: 'flex-start',
-										padding: '6px 20px',
-										borderRadius: '999px',
-										fontSize: '28px',
+										flexShrink: 0,
+										alignItems: 'center',
+										gap: 9,
+										borderRadius: 100,
+										padding: '5px 16px',
+										fontSize: 24,
 										fontWeight: 700,
-										background: space.live ? '#00ced1' : '#dbe3e3',
-										color: space.live ? '#14383d' : '#747d8c'
+										background: space.live ? '#d0efea' : '#e6ebea',
+										color: space.live ? '#16655c' : '#476069'
 									},
-									badge
+									[
+										el('div', {
+											width: 8,
+											height: 8,
+											borderRadius: 4,
+											background: space.live ? '#19907e' : '#71858a'
+										}),
+										status
+									]
 								)
-							: el('div', {}, ''),
-						el(
-							'div',
-							{ fontSize: '64px', fontWeight: 700, lineHeight: 1.25, display: 'flex' },
-							space.title
-						),
-						el('div', { fontSize: '34px', color: '#747d8c', display: 'flex' }, host)
-					])
-				: el('div', { fontSize: '56px', fontWeight: 700, display: 'flex' }, tagline),
-			el('div', { fontSize: '26px', color: '#747d8c', display: 'flex' }, space ? tagline : '')
+							])
+						]
+					: [
+							el(
+								'div',
+								{ fontSize: 104, fontWeight: 700, lineHeight: 1.12, color: '#168b9d' },
+								brand
+							),
+							el('div', { fontSize: 37, fontWeight: 700, lineHeight: 1.45 }, tagline)
+						]
+			)
 		]
 	);
-	// フォントを取れなかったときに satori が読める文字を描けるよう、同梱の欧文フォントを足す
 	const svg = await satori(root as never, {
 		width: 1200,
 		height: 630,
