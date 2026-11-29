@@ -8,6 +8,7 @@
 
 	let { locale }: { locale: Locale } = $props();
 	const t = $derived(messages[locale].help);
+	const legal = $derived(messages[locale].legal);
 
 	let dialog: HTMLDialogElement;
 	let opener: HTMLButtonElement;
@@ -58,6 +59,11 @@
 				</li>
 			{/each}
 		</ul>
+		<!-- LEGAL-04。新しいタブで開き、入室中の Space の接続を切らない -->
+		<p class="legal-links">
+			<a href="/terms" target="_blank" rel="noopener">{legal.terms}</a>
+			<a href="/privacy" target="_blank" rel="noopener">{legal.privacy}</a>
+		</p>
 	</div>
 </dialog>
 
@@ -139,5 +145,20 @@
 		color: var(--text-muted);
 		font-size: 0.9rem;
 		line-height: 1.7;
+	}
+	.legal-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 16px;
+		margin-block-start: 20px;
+		padding-block-start: 16px;
+		border-block-start: 1px solid var(--line);
+		font-size: 0.85rem;
+	}
+	.legal-links a {
+		color: var(--accent-strong);
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 2px;
 	}
 </style>

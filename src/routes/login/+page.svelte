@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { messages } from '#lib/i18n/messages.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import LegalConsent from '#lib/legal/LegalConsent.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -58,6 +59,7 @@
 				<p role="alert" class="text-sm text-danger">{t.errors[error]}</p>
 			{/if}
 			<Button type="submit" variant="primary" size="lg" block {pending}>{t.submit}</Button>
+			<LegalConsent locale={data.locale} />
 		</form>
 	</section>
 	<p class="mt-4 text-center text-sm text-muted">

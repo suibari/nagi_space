@@ -7,6 +7,7 @@
 	import Avatar from '#lib/ui/Avatar.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import LegalConsent from '#lib/legal/LegalConsent.svelte';
 
 	const NAGI_URL = 'https://nagi.suibari.com/';
 
@@ -29,6 +30,9 @@
 			<p class="lead">{t.lead}</p>
 			<div class="actions">
 				<Button variant="primary" size="lg" href="/login">{t.start}</Button>
+			</div>
+			<div class="consent">
+				<LegalConsent {locale} />
 			</div>
 			<p class="nagi-link">
 				{t.noAccount} <a href={NAGI_URL}>{t.openNagi}</a>
@@ -132,6 +136,9 @@
 	}
 	.actions {
 		margin-block-start: 24px;
+	}
+	.consent {
+		margin-block-start: 8px;
 	}
 	.nagi-link {
 		margin-block-start: 12px;

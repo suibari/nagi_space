@@ -238,6 +238,17 @@ const ja = {
 			}
 		]
 	},
+	legal: {
+		terms: '利用規約',
+		privacy: 'プライバシーポリシー',
+		lastUpdated: (date: string) => `最終更新日：${date}`,
+		contents: '目次',
+		consent: {
+			before: 'はじめると、Nagi と Nagi Space の',
+			between: '・',
+			after: 'に同意したものとみなします。'
+		}
+	},
 	landing: {
 		eyebrow: 'Nagi の音声チャット',
 		title: 'Nagi のみんなと、声でゆるくおしゃべり',
@@ -529,6 +540,17 @@ const en: typeof ja = {
 				body: 'Audio, captions, comments and emoji are not saved. Everything disappears when the Space ends.'
 			}
 		]
+	},
+	legal: {
+		terms: 'Terms',
+		privacy: 'Privacy Policy',
+		lastUpdated: (date: string) => `Last updated: ${date}`,
+		contents: 'Contents',
+		consent: {
+			before: 'By continuing, you agree to the Nagi and Nagi Space ',
+			between: ' and ',
+			after: '.'
+		}
 	},
 	landing: {
 		eyebrow: 'Voice chat for Nagi',
