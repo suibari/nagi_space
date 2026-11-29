@@ -7,6 +7,8 @@ export type StageState = {
 	requested: boolean;
 	offer: 'approved' | 'invited' | null;
 	requests: Array<{ did: string; name: string }>;
+	/** ホストが参加希望を受け付けているか（PART-11） */
+	requestsOpen: boolean;
 };
 
 export class StageModel {
@@ -17,7 +19,7 @@ export class StageModel {
 
 	constructor(
 		private readonly spaceId: string,
-		private readonly messages: { speakersFull: string; failed: string }
+		private readonly messages: { speakersFull: string; requestsClosed: string; failed: string }
 	) {}
 
 	async refresh(): Promise<void> {
@@ -38,7 +40,11 @@ export class StageModel {
 			if (!response?.ok) {
 				const body = (await response?.json().catch(() => ({}))) as { error?: string } | undefined;
 				this.error =
-					body?.error === 'speakersFull' ? this.messages.speakersFull : this.messages.failed;
+					body?.error === 'speakersFull'
+						? this.messages.speakersFull
+						: body?.error === 'requestsClosed'
+							? this.messages.requestsClosed
+							: this.messages.failed;
 				return false;
 			}
 			return true;

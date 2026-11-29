@@ -7,6 +7,13 @@
 	import ActionBar from '#lib/space/ActionBar.svelte';
 	import ParticipantGrid from '#lib/space/ParticipantGrid.svelte';
 	import { StageModel } from '#lib/space/stage.svelte.ts';
+	import {
+		SOUND_EVENT,
+		SoundPlayer,
+		readSoundsEnabled,
+		writeSoundsEnabled
+	} from '#lib/space/sounds.ts';
+	import Icon from '#lib/ui/Icon.svelte';
 	import Avatar from '#lib/ui/Avatar.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import ReportForm from '#lib/space/ReportForm.svelte';
@@ -30,6 +37,27 @@
 	let endedByTimeLimit = $state(false);
 	let emojiOpen = $state(false);
 	let stage = $state<StageModel>();
+	/** 効果音はパブリックSpaceだけ（SOUND-01）。オン・オフは端末にだけ記憶する（SOUND-03） */
+	let sounds: SoundPlayer | undefined;
+	let soundsOn = $state(true);
+
+	function toggleSounds() {
+		soundsOn = !soundsOn;
+		if (sounds) sounds.enabled = soundsOn;
+		writeSoundsEnabled(safeLocalStorage(), soundsOn);
+	}
+
+	function safeLocalStorage(): Storage | undefined {
+		try {
+			return localStorage;
+		} catch {
+			return undefined;
+		}
+	}
+
+	function soundOnShown(kind: 'reaction' | 'comment', fromDid: string) {
+		if (fromDid !== connection?.localIdentity) sounds?.play(kind);
+	}
 	let shareState = $state<'failed' | 'retrying' | 'done' | undefined>(
 		untrack(() => (data.state === 'live' && data.shareDraft ? 'failed' : undefined))
 	);
@@ -63,11 +91,36 @@
 		connection = current;
 		stage = new StageModel(live.space.id, {
 			speakersFull: messages[live.locale].space.stage.speakersFull,
+			requestsClosed: messages[live.locale].space.stage.requestsClosed,
 			failed: messages[live.locale].space.stage.failed
 		});
+		const player =
+			live.space.kind === 'public'
+				? new SoundPlayer({
+						enabled: readSoundsEnabled(safeLocalStorage()),
+						onPlay: (kind) => document.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: kind }))
+					})
+				: undefined;
+		sounds = player;
+		soundsOn = player?.enabled ?? true;
+		// 自動再生の制限があるので、利用者の操作のあとで音を出せる状態にする
+		const unlock = () => player?.unlock();
+		if (navigator.userActivation?.hasBeenActive) unlock();
+		window.addEventListener('pointerdown', unlock, true);
+		window.addEventListener('keydown', unlock, true);
+		current.onJoin = () => player?.play('join');
 		// サーバーからの通知で発話の状態を取り直す（PART-03〜06）。ほかの部品はこの上に重ねて付ける
 		const model = stage;
-		current.onControl = () => void model.refresh();
+		current.onControl = async (message) => {
+			if (message.type === 'stage.offer') player?.play('offer');
+			const before = model.state?.requests.map((request) => request.did);
+			await model.refresh();
+			// 前から知っていた一覧に、新しい参加希望が増えたときだけ鳴らす（SOUND-02）
+			if (before && model.state?.role === 'host') {
+				if (model.state.requests.some((request) => !before.includes(request.did)))
+					player?.play('request');
+			}
+		};
 		(async () => {
 			const response = await fetch(`/s/${live.space.id}/token`, { method: 'POST' });
 			if (response.status === 409) {
@@ -94,6 +147,9 @@
 		);
 		return () => {
 			clearTimeout(limitTimer);
+			window.removeEventListener('pointerdown', unlock, true);
+			window.removeEventListener('keydown', unlock, true);
+			player?.close();
 			void current.disconnect();
 		};
 	});
@@ -196,6 +252,18 @@
 					>
 						{failed ? t.disconnected : t[connection.state]}
 					</span>
+					{#if data.space.kind === 'public'}
+						<button
+							type="button"
+							class="sound-toggle"
+							aria-label={t.sounds}
+							aria-pressed={soundsOn}
+							data-testid="sound-toggle"
+							onclick={toggleSounds}
+						>
+							<Icon name={soundsOn ? 'volume' : 'volume-off'} size={18} />
+						</button>
+					{/if}
 				{/if}
 			</div>
 			{#if hostAway}
@@ -316,7 +384,7 @@
 								locale={data.locale}
 								kind={data.space.kind}
 							/>
-							<StageControls {stage} {connection} locale={data.locale} />
+							<StageControls {stage} {connection} locale={data.locale} kind={data.space.kind} />
 						{/if}
 
 						{#if reporting === 'space'}
@@ -336,6 +404,7 @@
 					locale={data.locale}
 					mutedDids={data.mutedDids}
 					allowComments={data.space.kind === 'public'}
+					onshown={soundOnShown}
 					bind:open={emojiOpen}
 				/>
 				<ActionBar
@@ -435,6 +504,25 @@
 		background: var(--surface-2);
 		color: var(--text-muted);
 		font-size: 0.78rem;
+	}
+	.sound-toggle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		inline-size: 32px;
+		block-size: 32px;
+		border-radius: 999px;
+		color: var(--text-muted);
+	}
+	.sound-toggle[aria-pressed='true'] {
+		color: var(--accent-strong);
+	}
+	.sound-toggle:hover {
+		background: var(--surface-2);
+	}
+	.sound-toggle:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	.status.ok {
 		background: var(--accent-soft);

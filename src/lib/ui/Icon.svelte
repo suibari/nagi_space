@@ -15,7 +15,9 @@
 		| 'headphones'
 		| 'captions'
 		| 'comment'
-		| 'help';
+		| 'help'
+		| 'volume'
+		| 'volume-off';
 	let { name, size = 20 }: { name: Name; size?: number } = $props();
 </script>
 
@@ -75,5 +77,11 @@
 	{:else if name === 'captions'}
 		<rect x="3" y="5" width="18" height="14" rx="2" />
 		<path d="M7 15h4M15 15h2M7 11h2M13 11h4" />
+	{:else if name === 'volume'}
+		<path d="M11 5L6 9H3v6h3l5 4z" />
+		<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+	{:else if name === 'volume-off'}
+		<path d="M11 5L6 9H3v6h3l5 4z" />
+		<path d="M22 9l-6 6M16 9l6 6" />
 	{/if}
 </svg>

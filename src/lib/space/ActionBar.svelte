@@ -99,9 +99,11 @@
 					{#snippet icon()}<Icon name="hand" />{/snippet}
 				</BarButton>
 			{:else if stage.state && !stage.state.offer}
+				<!-- 受け付けていない理由は本文の案内（StageControls）に出す（PART-12） -->
 				<BarButton
-					label={t.stage.request}
+					label={stage.state.requestsOpen ? t.stage.request : t.stage.requestsClosed}
 					short={t.short.request}
+					disabled={!stage.state.requestsOpen}
 					pending={stage.isPending('request')}
 					onclick={() => stage.act('request')}
 				>
