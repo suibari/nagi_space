@@ -1,4 +1,6 @@
 import type { OAuthSession } from '@atproto/oauth-client-node';
+import { renderSpaceOg } from './og.ts';
+import type { Space } from './spaces/model.ts';
 
 export const SHARE_TEXT_MAX_GRAPHEMES = 3000;
 const APPVIEW_PROXY = 'did:web:nagi-api.suibari.com#nagi_appview';
@@ -17,28 +19,35 @@ export function validateShareText(raw: unknown): ShareTextResult {
 	return { ok: true, text };
 }
 
-export type ShareInput = {
+type ShareInput = {
 	text: string;
-	spaceUrl: string;
-	title: string;
-	hostName: string;
+	space: Space;
+	origin: string;
 	locale: 'ja' | 'en';
 	now?: Date;
 };
 
+type UploadedBlob = {
+	$type: 'blob';
+	ref: { $link: string };
+	mimeType: string;
+	size: number;
+};
+
 /** Nagi の通常投稿（com.suibari.nagi.post）に Space のリンクカードを付ける（LIFE-04）。 */
-export function buildSharePost(input: ShareInput) {
+function buildSharePost({ space, origin, text, locale, now }: ShareInput, thumb: UploadedBlob) {
+	const hostName = space.host.displayName ?? space.host.handle;
 	return {
 		$type: 'com.suibari.nagi.post',
-		text: input.text,
-		langs: [input.locale],
-		createdAt: (input.now ?? new Date()).toISOString(),
+		text,
+		langs: [locale],
+		createdAt: (now ?? new Date()).toISOString(),
 		linkCards: [
 			{
-				uri: input.spaceUrl,
-				title: input.title,
-				description:
-					input.locale === 'ja' ? `${input.hostName}の Space` : `${input.hostName}'s Space`
+				uri: new URL(`/s/${space.id}`, origin).href,
+				title: space.title,
+				description: locale === 'ja' ? `${hostName}の Space` : `${hostName}'s Space`,
+				thumb
 			}
 		]
 	};
@@ -68,14 +77,24 @@ async function postJson(session: OAuthSession, path: string, body: unknown, head
  * ホストの PDS に投稿を作り、AppView にすぐ取り込ませる。取り込みの依頼に失敗しても
  * 投稿はできているので成功とする（AppView は後で firehose から取り込む）。
  */
-export async function shareToNagi(
-	session: OAuthSession,
-	record: ReturnType<typeof buildSharePost>
-) {
+export async function shareToNagi(session: OAuthSession, input: ShareInput) {
+	if (input.space.kind !== 'public') throw new ShareError('Only public Spaces can be shared');
+	const image = await renderSpaceOg(input.space);
+	const png = await image.arrayBuffer();
+	const uploaded = await session.fetchHandler('/xrpc/com.atproto.repo.uploadBlob', {
+		method: 'POST',
+		headers: { 'content-type': 'image/png', 'content-length': String(png.byteLength) },
+		body: png
+	});
+	if (!uploaded.ok) throw new ShareError(`uploadBlob failed (${uploaded.status})`);
+	const { blob } = (await uploaded.json()) as { blob?: UploadedBlob };
+	if (blob?.$type !== 'blob' || !blob.ref?.$link)
+		throw new ShareError('uploadBlob returned no blob');
+
 	const created = await postJson(session, '/xrpc/com.atproto.repo.createRecord', {
 		repo: session.did,
 		collection: 'com.suibari.nagi.post',
-		record
+		record: buildSharePost(input, blob)
 	});
 	await postJson(
 		session,
