@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { messages } from '#lib/i18n/messages.ts';
 	import { SpaceConnection } from '#lib/space/room.svelte.ts';
+	import { keepScreenAwake } from '#lib/space/screenWakeLock.ts';
 	import StageControls from '#lib/space/StageControls.svelte';
 	import ActionBar from '#lib/space/ActionBar.svelte';
 	import ParticipantGrid from '#lib/space/ParticipantGrid.svelte';
@@ -29,6 +30,7 @@
 	const t = $derived(messages[data.locale].space);
 	let audioContainer: HTMLDivElement;
 	let connection = $state<SpaceConnection>();
+	let connectionSpaceId = $state<string>();
 	let failed = $state(false);
 	let full = $state(false);
 	let banned = $state(false);
@@ -88,6 +90,7 @@
 		if (data.state !== 'live') return;
 		const live = data;
 		const current = new SpaceConnection(audioContainer);
+		connectionSpaceId = live.space.id;
 		connection = current;
 		stage = new StageModel(live.space.id, {
 			speakersFull: messages[live.locale].space.stage.speakersFull,
@@ -152,6 +155,15 @@
 			player?.close();
 			void current.disconnect();
 		};
+	});
+
+	const isInSpace = $derived(
+		data.state === 'live' &&
+			data.space.id === connectionSpaceId &&
+			(connection?.state === 'connected' || connection?.state === 'reconnecting')
+	);
+	$effect(() => {
+		if (isInSpace) return keepScreenAwake();
 	});
 
 	// ホストがいない間は、状態を確かめ続ける（待ち時間を過ぎるとサーバーが終える。LIFE-06）

@@ -4,7 +4,6 @@ import { botStatusForRequest } from '#lib/server/bot/capacity.ts';
 import { requireNagiUser } from '#lib/server/nagi.ts';
 import {
 	SHARE_DRAFT_TTL_SECONDS,
-	buildSharePost,
 	shareDraftKey,
 	shareToNagi,
 	validateShareText
@@ -89,15 +88,13 @@ export const actions: Actions = {
 
 		// シェアに失敗しても Space は止めない。本文を覚えておき、Space の画面から再試行できるようにする（LIFE-04）
 		if (shareText?.ok) {
-			const record = buildSharePost({
-				text: shareText.text,
-				spaceUrl: new URL(`/s/${space.id}`, auth.origin).href,
-				title: space.title,
-				hostName: space.host.displayName ?? space.host.handle,
-				locale: locals.locale
-			});
 			try {
-				await shareToNagi(await oauth.restore(hostDid), record);
+				await shareToNagi(await oauth.restore(hostDid), {
+					text: shareText.text,
+					space,
+					origin: auth.origin,
+					locale: locals.locale
+				});
 			} catch (cause) {
 				console.warn('[share] failed', cause instanceof Error ? cause.message : cause);
 				await store.set(shareDraftKey(space.id), shareText.text, {

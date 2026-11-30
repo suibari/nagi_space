@@ -1,6 +1,7 @@
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import symbolSvg from './og-symbol.svg?raw';
+import type { Space } from './spaces/model.ts';
 
 const graphemes = new Intl.Segmenter();
 
@@ -82,6 +83,16 @@ const el = (
 });
 
 export type OgSpace = { title: string; hostName: string; live: boolean; locale: 'ja' | 'en' };
+
+export function renderSpaceOg(space?: Space): Promise<Response> {
+	if (space?.kind !== 'public') return renderOg();
+	return renderOg({
+		title: space.title,
+		hostName: space.host.displayName ?? space.host.handle,
+		live: !space.endedAt,
+		locale: 'ja'
+	});
+}
 
 const statusLabels = {
 	ja: { live: '開催中', ended: '終了' },
