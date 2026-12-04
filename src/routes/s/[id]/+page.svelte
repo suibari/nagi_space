@@ -227,7 +227,15 @@
 	>
 </svelte:head>
 
-<main class="space-page">
+<!-- 操作バーの上の送る段の高さ（LOOK-05）。本文の余白と流れる表示・シートの位置をこれだけずらす -->
+<main
+	class="space-page"
+	style:--dock-h={connection?.state === 'connected' && stage
+		? data.space?.kind === 'public'
+			? '100px'
+			: '56px'
+		: '0px'}
+>
 	{#if data.state === 'notFound'}
 		<section class="card mt-6 p-6 text-center">
 			<p data-testid="not-found">{t.notFound}</p>
@@ -356,7 +364,12 @@
 						{/if}
 
 						<div class="area-captions">
-							<Captions {connection} locale={data.locale} mutedDids={data.mutedDids} />
+							<Captions
+								{connection}
+								locale={data.locale}
+								mutedDids={data.mutedDids}
+								hideOwn={data.space.kind === 'public'}
+							/>
 						</div>
 
 						<section class="area-listeners" aria-labelledby="listeners-heading">
@@ -439,7 +452,7 @@
 	.space-page {
 		max-inline-size: 640px;
 		margin-inline: auto;
-		padding: 24px 16px calc(112px + env(safe-area-inset-bottom));
+		padding: 24px 16px calc(112px + var(--dock-h) + env(safe-area-inset-bottom));
 	}
 	.room {
 		display: grid;
@@ -495,7 +508,7 @@
 			grid-area: captions;
 			position: sticky;
 			inset-block-start: 72px;
-			block-size: calc(100dvh - 72px - 112px);
+			block-size: calc(100dvh - 72px - 112px - var(--dock-h));
 		}
 		.area-captions :global([data-testid='captions']) {
 			display: flex;

@@ -1,43 +1,34 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { messages, type Locale } from '#lib/i18n/messages.ts';
-	import Spinner from '#lib/ui/Spinner.svelte';
-	import { loadRecent, pushRecent } from './recent.ts';
+	import EmojiButton from './EmojiButton.svelte';
 	import { choiceKey, type CustomEmoji, type EmojiChoice } from './types.ts';
-	import {
-		loadUnicodeEmojiIndex,
-		searchUnicodeEmojis,
-		type UnicodeEmoji
-	} from './unicodeSearch.ts';
+	import { loadUnicodeEmojiIndex, searchUnicodeEmojis } from './unicodeSearch.ts';
 
 	let {
 		locale,
+		favorites,
+		recent,
 		onpick,
 		pendingKey
 	}: {
 		locale: Locale;
+		/** Nagi と同期しているお気に入り（REACT-02） */
+		favorites: EmojiChoice[];
+		recent: EmojiChoice[];
 		onpick: (choice: EmojiChoice) => void;
 		/** 送っている絵文字（スピナーを重ねる。LOOK-08） */
 		pendingKey?: string;
 	} = $props();
 	const t = $derived(messages[locale].space.emoji);
 
+	type UnicodeHit = { emoji: string; label: string };
+
 	let query = $state('');
-	let favorites = $state<EmojiChoice[]>([]);
-	let recent = $state<EmojiChoice[]>([]);
 	let custom = $state<CustomEmoji[]>([]);
-	let unicode = $state<UnicodeEmoji[]>([]);
-	let index: UnicodeEmoji[] | undefined;
+	let unicode = $state<UnicodeHit[]>([]);
 
-	onMount(() => {
-		recent = loadRecent();
-		void fetch('/emoji/favorites')
-			.then((response) => (response.ok ? response.json() : { favorites: [] }))
-			.then((body: { favorites: EmojiChoice[] }) => (favorites = body.favorites));
-		void loadUnicodeEmojiIndex(locale).then((loaded) => (index = loaded));
-	});
-
-	// 入力が止まってから検索する。カスタム絵文字を Unicode 絵文字より先に並べる（EMOJI-02）
+	// 入力が止まってから、Nagi と同じ意味検索を AppView に頼む。カスタム絵文字を Unicode 絵文字より先に並べる（REACT-02）。
+	// AppView が Unicode を返さなければ（届かないなど）、手元の名前一致で探す。
 	$effect(() => {
 		const q = query.trim();
 		if (!q) {
@@ -45,57 +36,36 @@
 			unicode = [];
 			return;
 		}
+		let stale = false;
 		const timer = setTimeout(async () => {
-			unicode = index ? searchUnicodeEmojis(index, q, 40) : [];
 			const response = await fetch(`/emoji/search?q=${encodeURIComponent(q)}`).catch(
 				() => undefined
 			);
-			custom = response?.ok ? ((await response.json()) as { custom: CustomEmoji[] }).custom : [];
+			const body = response?.ok
+				? ((await response.json()) as { custom: CustomEmoji[]; unicode?: UnicodeHit[] })
+				: { custom: [] };
+			const hits =
+				body.unicode ??
+				(await loadUnicodeEmojiIndex(locale)
+					.then((index) => searchUnicodeEmojis(index, q, 40))
+					.catch(() => []));
+			if (stale) return;
+			custom = body.custom;
+			unicode = hits.map((hit) => ({ emoji: hit.emoji, label: hit.label }));
 		}, 250);
-		return () => clearTimeout(timer);
+		return () => {
+			stale = true;
+			clearTimeout(timer);
+		};
 	});
-
-	function pick(choice: EmojiChoice) {
-		recent = pushRecent(choice);
-		onpick(choice);
-	}
 </script>
-
-{#snippet emojiButton(choice: EmojiChoice, label: string)}
-	<button
-		type="button"
-		class="relative flex h-11 w-11 items-center justify-center rounded-md text-2xl hover:bg-surface-2 disabled:cursor-progress"
-		title={label}
-		aria-label={label}
-		aria-busy={pendingKey === choiceKey(choice) ? 'true' : undefined}
-		disabled={pendingKey !== undefined}
-		data-emoji={choiceKey(choice)}
-		onclick={() => pick(choice)}
-	>
-		{#if pendingKey === choiceKey(choice)}
-			<span
-				class="absolute inset-0 flex items-center justify-center rounded-md bg-overlay text-accent-strong"
-			>
-				<Spinner size="sm" decorative />
-			</span>
-		{/if}
-		{#if choice.kind === 'unicode'}
-			{choice.emoji}
-		{:else}
-			<img src={choice.emoji.url} alt="" class="h-7 w-7 object-contain" loading="lazy" />
-		{/if}
-	</button>
-{/snippet}
 
 {#snippet group(title: string, choices: EmojiChoice[])}
 	{#if choices.length}
 		<h4 class="mt-3 mb-1 text-xs font-semibold text-muted">{title}</h4>
 		<div class="flex flex-wrap">
 			{#each choices as choice (choiceKey(choice))}
-				{@render emojiButton(
-					choice,
-					choice.kind === 'unicode' ? choice.emoji : (choice.emoji.alt ?? choice.emoji.name)
-				)}
+				<EmojiButton {choice} {pendingKey} onpick={() => onpick(choice)} />
 			{/each}
 		</div>
 	{/if}

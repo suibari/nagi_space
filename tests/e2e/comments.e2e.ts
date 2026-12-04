@@ -23,9 +23,8 @@ const comment = (page: Page, path: string, text: unknown) =>
 		data: { text }
 	});
 
+/** 入力欄は操作バーの上に常にある（COMM-01・LOOK-05） */
 async function sendFromSheet(page: Page, text: string) {
-	const sheetOpen = await page.getByTestId('comment-form').isVisible();
-	if (!sheetOpen) await page.getByRole('button', { name: 'リアクション' }).click();
 	await page.getByLabel('コメント', { exact: true }).fill(text);
 	await page.getByTestId('comment-form').getByRole('button', { name: '送る' }).click();
 }
@@ -52,33 +51,44 @@ test('聴衆のコメントは、ホストと別の聴衆の画面に流れ、�
 		await expect(line).toContainText('コメント');
 	}
 	await expect(host.page.getByTestId('captions')).toContainText('字幕とコメント');
-	// 送れたらシートが閉じ、フォーカスは「リアクション」に戻る。開き直すと入力欄は空
-	await expect(listener.page.getByTestId('comment-form')).toHaveCount(0);
-	await expect(listener.page.getByRole('button', { name: 'リアクション' })).toBeFocused();
-	await listener.page.getByRole('button', { name: 'リアクション' }).click();
+	// 送れても入力欄は残り、空になってフォーカスが入力欄に残る。シートは開かない
+	await expect(listener.page.getByTestId('comment-form')).toBeVisible();
 	await expect(listener.page.getByLabel('コメント', { exact: true })).toHaveValue('');
+	await expect(listener.page.getByLabel('コメント', { exact: true })).toBeFocused();
+	await expect(listener.page.getByTestId('emoji-picker')).toHaveCount(0);
 	await cleanup(host.did, listener.did, other.did);
 });
 
-// COMM-01 30字を超える / COMM-03 空白だけ・HTML
-test('31字以上と空白だけは送れず、HTMLは文字のまま表示される', async ({ browser }) => {
+// COMM-01 30字を超える・100字を超える / COMM-03 空白だけ・HTML・URL
+test('101字以上と空白だけは送れず、HTMLとURLは文字のまま表示される', async ({ browser }) => {
 	const host = await openAs(browser);
 	const path = await createSpace(host.page, 'ながさ');
 	await expect(host.page.getByTestId('connection-state')).toHaveText('接続しました', connected);
-	await host.page.getByRole('button', { name: 'リアクション' }).click();
 	const input = host.page.getByLabel('コメント', { exact: true });
 	const send = host.page.getByTestId('comment-form').getByRole('button', { name: '送る' });
-	await input.fill('あ'.repeat(31));
+	await input.fill('あ'.repeat(101));
 	await expect(send).toBeDisabled();
-	await expect(host.page.getByText('30字までです')).toBeVisible();
+	await expect(host.page.getByText('100字までです')).toBeVisible();
 	await input.fill('   ');
 	await expect(send).toBeDisabled();
-	await input.fill('あ'.repeat(30));
+	await input.fill('あ'.repeat(31));
+	await expect(send).toBeEnabled();
+	await input.fill('あ'.repeat(100));
 	await expect(host.page.getByText('あと0字')).toBeVisible();
 	await expect(send).toBeEnabled();
 
-	expect((await comment(host.page, path, 'あ'.repeat(31))).status()).toBe(400);
+	expect((await comment(host.page, path, 'あ'.repeat(101))).status()).toBe(400);
 	expect((await comment(host.page, path, '   ')).status()).toBe(400);
+
+	const url = 'https://nagi.suibari.com/profile/example.bsky.social/post/3abcdefghijklmnop';
+	await sendFromSheet(host.page, `これ見て ${url}`);
+	const line = host.page.locator('[data-testid="comment-line"]').last();
+	await expect(line).toContainText(url, connected);
+	await expect(line.locator('a')).toHaveCount(0);
+	// 長い URL でも横にはみ出さない
+	expect(await host.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+		await host.page.evaluate(() => window.innerWidth)
+	);
 
 	await sendFromSheet(host.page, '<b>太字</b>');
 	const flowing = host.page.locator('[data-testid="comment"]').last();
@@ -95,12 +105,13 @@ test('コメントは10秒に3件までで、4件目は拒否される', async (
 	const statuses: number[] = [];
 	for (let i = 0; i < 4; i++) statuses.push((await comment(host.page, path, `その${i}`)).status());
 	expect(statuses).toEqual([204, 204, 204, 429]);
-	await host.page.getByRole('button', { name: 'リアクション' }).click();
+	const form = host.page.getByTestId('comment-form');
+	const before = await form.boundingBox();
 	await host.page.getByLabel('コメント', { exact: true }).fill('まだ送る');
-	await host.page.getByTestId('comment-form').getByRole('button', { name: '送る' }).click();
+	await form.getByRole('button', { name: '送る' }).click();
 	await expect(host.page.getByText('少し待ってから送ってください。')).toBeVisible();
-	// 送れなかったときはシートを開いたまま、文面を残す（COMM-01）
-	await expect(host.page.getByTestId('comment-form')).toBeVisible();
+	// 送れなかったときは文面を残し、入力欄の位置は動かない（COMM-01）
+	expect(await form.boundingBox()).toEqual(before);
 	await expect(host.page.getByLabel('コメント', { exact: true })).toHaveValue('まだ送る');
 	await cleanup(host.did);
 });
@@ -121,6 +132,8 @@ test('botたんSpace ではコメントの入力欄が無く、API も受け付�
 	const host = await openAs(browser);
 	const path = await createSpace(host.page, 'ふたりきり', 'bot');
 	await expect(host.page.getByTestId('connection-state')).toHaveText('接続しました', connected);
+	await expect(host.page.getByTestId('quick-emojis')).toBeVisible();
+	await expect(host.page.getByTestId('comment-form')).toHaveCount(0);
 	await host.page.getByRole('button', { name: 'リアクション' }).click();
 	await expect(host.page.getByTestId('emoji-picker')).toBeVisible();
 	await expect(host.page.getByTestId('comment-form')).toHaveCount(0);
@@ -161,6 +174,8 @@ test('ミュートしている人のコメントは自分の画面に出ず、�
 // COMM-02 欄を読み返している
 test('欄を上に戻して読んでいる間は、新しいコメントで位置が動かない', async ({ browser }) => {
 	const host = await openAs(browser);
+	// 欄がはっきりあふれるよう、欄の高さが決まっているスマートフォンの幅で見る
+	await host.page.setViewportSize({ width: 390, height: 844 });
 	const path = await createSpace(host.page, 'よみかえし');
 	await expect(host.page.getByTestId('connection-state')).toHaveText('接続しました', connected);
 	// E2E の入室者の上限（3人）の中で、欄があふれるまで並べる（1人3件まで）

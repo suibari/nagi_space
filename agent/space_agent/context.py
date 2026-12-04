@@ -29,3 +29,17 @@ class ContextClient:
             self.log(f"⚠ 文脈を受け取れない（なしで始める）: {type(e).__name__}")
             return ""
         return context if isinstance(context, str) else ""
+
+
+def room_note(people: list[tuple[str, str]]) -> str:
+    """いま Space にいる人を botたんに伝える短い文（BOT-18）。people は (ロール, 表示名)。
+
+    表示名と人数だけを入れる。botたん自身と字幕の参加者は呼び出し側で除く。
+    """
+    host = [name for role, name in people if role == "host"]
+    speakers = [name for role, name in people if role == "speaker"]
+    listeners = sum(1 for role, _ in people if role == "listener")
+    talking = [f"ホストの{n}さん" for n in host] + [f"スピーカーの{n}さん" for n in speakers]
+    head = f"いま Space で話しているのは、{'、'.join(talking)}。" if talking else "いま Space で話している人はいない。"
+    tail = f"聴衆が{listeners}人聴いている。" if listeners else "聴衆はいない。話している人だけに向けて話し、「みんな」とは呼びかけない。"
+    return head + tail

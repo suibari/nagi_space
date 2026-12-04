@@ -19,21 +19,44 @@ function toCustomEmoji(raw: RawEmojiView, appviewUrl: string): CustomEmoji | und
 	};
 }
 
-/** Nagi で検索できるカスタム絵文字（他の人が登録したものを含む。REACT-02）。認証は要らない。 */
-export async function searchCustomEmojis(
+export type EmojiSearchResult = {
+	custom: CustomEmoji[];
+	/** AppView が意味で探した Unicode 絵文字。返らなかったときは undefined（画面が手元の名前一致で探す） */
+	unicode?: Array<{ emoji: string; labelJa: string; labelEn: string }>;
+};
+
+/**
+ * Nagi と同じ絵文字の検索（REACT-02）。名前の一致 → 意味の近さの順に、カスタム絵文字（他の人が登録したものを含む）と
+ * Unicode 絵文字を AppView が返す。preferRepo の絵文字を、名前の一致度が同じなら先に並べる。認証は要らない。
+ */
+export async function searchEmojis(
 	q: string,
 	appviewUrl: string,
+	options: { preferRepo?: string } = {},
 	fetchImpl: typeof fetch = fetch
-): Promise<CustomEmoji[]> {
+): Promise<EmojiSearchResult> {
 	const url = new URL('/xrpc/com.suibari.nagi.searchEmojis', appviewUrl);
 	url.searchParams.set('q', q);
+	url.searchParams.set('semantic', 'true');
+	url.searchParams.set('includeUnicode', 'true');
+	if (options.preferRepo) url.searchParams.set('preferRepo', options.preferRepo);
 	url.searchParams.set('limit', '30');
 	const response = await fetchImpl(url, { signal: AbortSignal.timeout(5000) });
 	if (!response.ok) throw new Error(`searchEmojis failed (${response.status})`);
-	const body = (await response.json()) as { emojis?: RawEmojiView[] };
-	return (body.emojis ?? [])
+	const body = (await response.json()) as { emojis?: RawEmojiView[]; unicode?: unknown };
+	const custom = (body.emojis ?? [])
 		.map((raw) => toCustomEmoji(raw, appviewUrl))
 		.filter((emoji): emoji is CustomEmoji => !!emoji);
+	const unicode = Array.isArray(body.unicode)
+		? body.unicode.filter(
+				(item): item is { emoji: string; labelJa: string; labelEn: string } =>
+					!!item &&
+					typeof item.emoji === 'string' &&
+					typeof item.labelJa === 'string' &&
+					typeof item.labelEn === 'string'
+			)
+		: undefined;
+	return { custom, ...(unicode ? { unicode } : {}) };
 }
 
 /** カスタム絵文字の1つが、AppView で今も存在し規格に合うか（REACT-02・design.md D4）。 */

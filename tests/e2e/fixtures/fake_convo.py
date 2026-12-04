@@ -3,7 +3,8 @@
 - /v1/transcribe/ws：話者ごとの声を数え、音のあった1秒ごとに speech.start・speech.confirmed・文字起こし・
   speech.end を返す（1秒続いた声として扱う。割り込みの二段構え BOT-04）
   （Chrome の偽のマイクは1秒ごとに短く鳴るだけなので、無音の部分も含めて数える）
-- /v1/sessions/{sid}/ws：文字（input.text）を受けたら、短い返事の声と動きと字幕を返す
+- /v1/sessions/{sid}/ws：文字（input.text）を受けたら、短い返事の声と動きと字幕を返す。
+  その場にいる人（context の room。BOT-18）は覚えて、/test/texts の rooms で返す
 - POST /test/capacity：botたんの空きを変える（会話が増えても減っても、空きはこの数のまま）。
   `down: true` なら /v1/health を 503 にして、convo が止まった状態を再現する
 """
@@ -18,7 +19,7 @@ import struct
 from aiohttp import WSMsgType, web
 
 PORT = int(os.environ.get("PORT", "8799"))
-state = {"down": False, "free": 2, "sessions": {}, "transcribers": 0, "last_text": {}, "conversations": set(), "interrupts": 0, "pauses": 0, "transcribe_ws": set()}
+state = {"down": False, "free": 2, "sessions": {}, "transcribers": 0, "last_text": {}, "conversations": set(), "interrupts": 0, "pauses": 0, "transcribe_ws": set(), "rooms": []}
 
 
 def tone(seconds: float, rate: int = 24000) -> bytes:
@@ -72,6 +73,8 @@ async def conversation(request):
             await ws.send_bytes(bytes([0x11, len(utt)]) + utt + tone(0.4))
             await ws.send_str(json.dumps({"type": "reply.end", "utt": f"r{n}", "interrupted": False,
                                           "text": "うんうん、すてきだね！"}, ensure_ascii=False))
+        elif data.get("type") == "context" and isinstance(data.get("room"), str):
+            state["rooms"].append(data["room"])
         elif data.get("type") == "control" and data.get("action") == "pause":
             state["pauses"] += 1
         elif data.get("type") == "control" and data.get("action") == "interrupt":
@@ -133,7 +136,7 @@ async def drop(_request):
 
 async def last_text(request):
     return web.json_response({"texts": list(state["last_text"].values()), "interrupts": state["interrupts"],
-                              "pauses": state["pauses"]})
+                              "pauses": state["pauses"], "rooms": state["rooms"]})
 
 
 async def pause(request):

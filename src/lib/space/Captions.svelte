@@ -25,8 +25,15 @@
 	let {
 		connection,
 		locale,
-		mutedDids
-	}: { connection: SpaceConnection; locale: Locale; mutedDids: string[] } = $props();
+		mutedDids,
+		hideOwn = false
+	}: {
+		connection: SpaceConnection;
+		locale: Locale;
+		mutedDids: string[];
+		/** パブリックSpaceでは、自分の発話の字幕を自分の欄に出さない（TRANS-01） */
+		hideOwn?: boolean;
+	} = $props();
 	const t = $derived(messages[locale].space.captions);
 	const tc = $derived(messages[locale].space.comment);
 
@@ -49,6 +56,7 @@
 			if (message.type === 'captions.paused') paused = true;
 			else if (message.type === 'captions.resumed') paused = false;
 			else if (message.type === 'caption' && message.text && message.speaker) {
+				if (hideOwn && message.speaker === connection.localIdentity) return;
 				void append({
 					id: nextId++,
 					kind: 'caption',
@@ -112,7 +120,9 @@
 			<p class="text-muted">{t.empty}</p>
 		{/each}
 	</div>
-	<p class="mt-3 text-xs text-muted">{t.notice}</p>
+	<p class="mt-3 text-xs text-muted">
+		{t.notice}{#if hideOwn}<br />{t.ownHidden}{/if}
+	</p>
 </section>
 
 <style>

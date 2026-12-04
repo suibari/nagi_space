@@ -23,7 +23,7 @@ async function speak(page: Page) {
 	await expect(page.getByRole('button', { name: 'ミュートする' })).toBeVisible(connected);
 }
 
-// TRANS-01 スピーカーが話す / TRANS-02 / TRANS-04 あとから入室する
+// TRANS-01 スピーカーが話す・自分の字幕は自分の画面に出ない / TRANS-02 / TRANS-04 あとから入室する
 test('ホストの発話が字幕になり、入室者全員に話者の名前と一緒に表示される', async ({ browser }) => {
 	test.setTimeout(90_000);
 	const host = await openAs(browser);
@@ -41,9 +41,13 @@ test('ホストの発話が字幕になり、入室者全員に話者の名前�
 		.first();
 	await expect(line).toContainText('テストの発話です', slow);
 	await expect(line).toContainText(/テスト[0-9a-f]{4}/);
+	// 自分の発話の字幕は自分の欄に出さない（TRANS-01 自分の字幕は自分の画面に出ない）
 	await expect(
-		host.page.locator(`[data-testid="caption-line"][data-speaker="${host.did}"]`).first()
-	).toBeVisible();
+		host.page.locator(`[data-testid="caption-line"][data-speaker="${host.did}"]`)
+	).toHaveCount(0);
+	await expect(host.page.getByTestId('captions')).toContainText(
+		'自分の発話の字幕は、自分の画面には出ません'
+	);
 	// TRANS-05 スピーカーが字幕を止める操作は無い
 	await expect(host.page.getByRole('button', { name: /字幕を(止|オフ|切)/ })).toHaveCount(0);
 	await expect(host.page.getByRole('checkbox', { name: /字幕/ })).toHaveCount(0);
@@ -78,6 +82,32 @@ test('ホストが呼ぶとbotたんが加わり、話した人の名前付き�
 
 	await host.page.getByRole('button', { name: 'botたんに抜けてもらう' }).click();
 	await expect(botRow).toHaveCount(0, slow);
+	await cleanup(host.did, listener.did);
+});
+
+// BOT-18 聴衆がいない / 聴衆が入室する
+test('botたんには、その場で話している人と聴衆の人数が伝わり、入退室で伝え直す', async ({
+	browser
+}) => {
+	test.setTimeout(90_000);
+	await setBotCapacity(2);
+	const host = await openAs(browser);
+	const path = await createSpace(host.page, 'だれがいる');
+	await expect(host.page.getByTestId('connection-state')).toHaveText('接続しました', connected);
+	await host.page.getByRole('button', { name: 'botたんを呼ぶ' }).click(connected);
+	await expect(host.page.locator('[data-testid="participants"] li[data-role="bot"]')).toBeVisible(
+		slow
+	);
+	const lastRoom = async () =>
+		((await (await fetch(`${FAKE_CONVO_URL}/test/texts`)).json()) as { rooms: string[] }).rooms.at(
+			-1
+		) ?? '';
+	await expect.poll(lastRoom, slow).toMatch(/ホストのテスト[0-9a-f]{4}さん。聴衆はいない/);
+
+	const listener = await openAs(browser);
+	await join(listener.page, path);
+	await expect.poll(lastRoom, slow).toContain('聴衆が1人聴いている');
+	await host.page.getByRole('button', { name: 'botたんに抜けてもらう' }).click();
 	await cleanup(host.did, listener.did);
 });
 

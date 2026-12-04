@@ -9,11 +9,13 @@ import aiohttp
 from livekit import rtc
 
 from . import protocol
+from .context import room_note
 from .convo import ConvoClient
-from .rtc import connect_safely
+from .rtc import connect_safely, publish_safely
 
 TTS_RATE = 24000
 FRAME_SAMPLES = TTS_RATE // 50  # 20ms
+ROOM_NOTE_DELAY_S = 2.0  # 入退室が続くときはまとめて伝える
 
 
 class BotWorker:
@@ -28,6 +30,8 @@ class BotWorker:
         self.reader: asyncio.Task | None = None
         self.failed = False
         self.closed = False
+        self.room_sent = ""
+        self.room_task: asyncio.Task | None = None
 
     async def start(self) -> None:
         # パブリックSpace は何人かで話す場、botたんSpace は二人きりの場（convo の使い方）
@@ -43,7 +47,32 @@ class BotWorker:
         await self.room.local_participant.publish_track(
             track, rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE))
         self.reader = asyncio.create_task(self._read())
+        if self.kind == "public":  # botたんSpace はホストと二人きりなので伝えない
+            for event in ("participant_connected", "participant_disconnected", "participant_metadata_changed",
+                          "participant_name_changed"):
+                self.room.on(event, lambda *_: self._room_changed())
+            self._room_changed(delay=0)
         self.log("botたんが参加した")
+
+    def _room_changed(self, delay: float = ROOM_NOTE_DELAY_S) -> None:
+        if self.room_task is not None and not self.room_task.done():
+            self.room_task.cancel()
+        self.room_task = asyncio.ensure_future(self._send_room(delay))
+
+    async def _send_room(self, delay: float) -> None:
+        """いま Space にいる人を convo に伝える（BOT-18）。返事のきっかけにはならない。"""
+        await asyncio.sleep(delay)
+        people = [(protocol.role_of(p.metadata), p.name or p.identity)
+                  for p in self.room.remote_participants.values()
+                  if p.identity not in (protocol.BOT_IDENTITY, protocol.CAPTIONS_IDENTITY)]
+        note = room_note([(role, name) for role, name in people if role in ("host", "speaker", "listener")])
+        if note == self.room_sent or self.ws is None or self.ws.closed:
+            return
+        try:
+            await self.ws.send_str(json.dumps({"type": "context", "room": note}, ensure_ascii=False))
+            self.room_sent = note
+        except Exception as e:  # 切れていれば _read の側で退出を扱う
+            self.log(f"⚠ 入室者を伝えられない: {type(e).__name__}")
 
     async def hear(self, name: str, text: str) -> None:
         """スピーカーの発話を、名前付きの文字で botたんに渡す（BOT-03）。"""
@@ -68,7 +97,7 @@ class BotWorker:
             await self.ws.send_str(json.dumps({"type": "control", "action": "interrupt"}))
 
     async def _publish(self, payload: bytes, topic: str) -> None:
-        await self.room.local_participant.publish_data(payload, reliable=True, topic=topic)
+        await publish_safely(self.room, payload, topic, self.log)
 
     async def _read(self) -> None:
         assert self.ws is not None
@@ -115,6 +144,8 @@ class BotWorker:
         if self.closed:
             return
         self.closed = True
+        if self.room_task is not None:
+            self.room_task.cancel()
         if self.reader is not None and self.reader is not asyncio.current_task():
             self.reader.cancel()
         if self.ws is not None:

@@ -3,14 +3,19 @@ import { COMMENT_LIMIT, normalizeComment, takeCommentSlot } from './comments';
 import type { KeyValueStore } from '../store/types';
 
 describe('normalizeComment', () => {
-	it('30字までを受け付け、31字は拒否する（書記素で数える）', () => {
-		expect(normalizeComment('あ'.repeat(30))).toBe('あ'.repeat(30));
-		expect(normalizeComment('あ'.repeat(31))).toBeUndefined();
+	it('100字までを受け付け、101字は拒否する（書記素で数える）', () => {
+		expect(normalizeComment('あ'.repeat(100))).toBe('あ'.repeat(100));
+		expect(normalizeComment('あ'.repeat(101))).toBeUndefined();
 		// 家族の絵文字や肌の色つきの絵文字も1字と数える
-		expect(normalizeComment('👨\u200d👩\u200d👧\u200d👦'.repeat(30))).toBe(
-			'👨\u200d👩\u200d👧\u200d👦'.repeat(30)
+		expect(normalizeComment('👨\u200d👩\u200d👧\u200d👦'.repeat(100))).toBe(
+			'👨\u200d👩\u200d👧\u200d👦'.repeat(100)
 		);
-		expect(normalizeComment('👍🏽'.repeat(31))).toBeUndefined();
+		expect(normalizeComment('👍🏽'.repeat(101))).toBeUndefined();
+	});
+
+	it('URL を含むコメントを文字のまま受け付ける（COMM-03）', () => {
+		const text = 'これ見て https://nagi.suibari.com/profile/example.bsky.social';
+		expect(normalizeComment(text)).toBe(text);
 	});
 
 	it('空白だけと文字列以外は拒否する', () => {

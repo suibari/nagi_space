@@ -14,7 +14,7 @@ from livekit import rtc
 from . import protocol
 from .barge import BargeGate
 from .convo import ConvoClient
-from .rtc import connect_safely
+from .rtc import connect_safely, publish_safely
 
 ASR_RATE = 16000
 SPEAKING_ROLES = ("host", "speaker")
@@ -116,9 +116,8 @@ class CaptionsWorker:
                 kind = event.get("type")
                 if kind == "transcript" and isinstance(event.get("speaker"), str):
                     name = self._name(event["speaker"])
-                    await self.room.local_participant.publish_data(
-                        protocol.caption(event["speaker"], name, event.get("text", "")),
-                        reliable=True, topic=protocol.CAPTION_TOPIC)
+                    await publish_safely(self.room, protocol.caption(event["speaker"], name, event.get("text", "")),
+                                         protocol.CAPTION_TOPIC, self.log)
                     if self.on_transcript:
                         await self.on_transcript(name, event.get("text", ""))
                 elif kind in ("speech.start", "speech.confirmed", "speech.end") and self.barge \
@@ -127,9 +126,8 @@ class CaptionsWorker:
                     await (gate.start(speaker) if kind == "speech.start" else
                            gate.confirmed(speaker) if kind == "speech.confirmed" else gate.end(speaker))
                 elif kind in ("captions.paused", "captions.resumed"):
-                    await self.room.local_participant.publish_data(
-                        protocol.captions_state(kind == "captions.paused"), reliable=True,
-                        topic=protocol.CAPTION_TOPIC)
+                    await publish_safely(self.room, protocol.captions_state(kind == "captions.paused"),
+                                         protocol.CAPTION_TOPIC, self.log)
         except Exception as e:
             self.log(f"⚠ 字幕のつなぎが切れた: {type(e).__name__}")
         if not self.closed:
