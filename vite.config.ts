@@ -15,7 +15,8 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			// 自宅DB・Nagi AppView・LiveKit が日本にあるので、関数も東京で動かす（既定の米国東部だと1操作で太平洋を何度も往復する）
+			adapter: adapter({ regions: ['hnd1'] })
 		})
 	],
 	test: {

@@ -216,10 +216,9 @@ test('絵文字は大きく流れ、流れている間も操作バーは押せ�
 	await host.page.getByRole('button', { name: 'リアクション' }).click();
 	const picker = host.page.getByTestId('emoji-picker');
 	await picker.locator('[data-emoji="u:🎉"]').click();
-	// 送れたらシートが閉じ、フォーカスは「リアクション」に戻る（REACT-01）
-	await expect(picker).toHaveCount(0, connected);
-	await expect(host.page.getByRole('button', { name: 'リアクション' })).toBeFocused();
-	await host.page.getByRole('button', { name: 'リアクション' }).click();
+	// 送ってもシートは閉じず、続けて送れる（REACT-01）
+	await expect(host.page.locator('[data-testid="reaction"]')).toHaveCount(1, connected);
+	await expect(picker).toBeVisible();
 	await picker.locator('[data-emoji="u:👏"]').click();
 	const reaction = host.page.locator('[data-testid="reaction"]').first();
 	await expect(reaction).toBeVisible(connected);
@@ -229,7 +228,11 @@ test('絵文字は大きく流れ、流れている間も操作バーは押せ�
 	expect(size).toBeGreaterThanOrEqual(40);
 	// 流れる層は操作を受け付けないので、下のボタンを押せる
 	await host.page.getByRole('button', { name: 'リアクション' }).click();
-	await expect(picker).toBeVisible();
+	await expect(picker).toHaveCount(0);
+	await host.page.getByTestId('quick-emojis').locator('[data-emoji="u:🔥"]').click();
+	await expect(host.page.locator('[data-testid="reaction"] span', { hasText: '🔥' })).toBeVisible(
+		connected
+	);
 	await cleanup(host.did);
 });
 
@@ -239,8 +242,7 @@ test('視差効果を減らす設定では、絵文字は流れずにその場�
 	await host.page.emulateMedia({ reducedMotion: 'reduce' });
 	const path = await createSpace(host.page, '動きを減らす');
 	await join(host.page, path);
-	await host.page.getByRole('button', { name: 'リアクション' }).click();
-	await host.page.getByTestId('emoji-picker').locator('[data-emoji="u:🎉"]').click();
+	await host.page.getByTestId('quick-emojis').locator('[data-emoji="u:🎉"]').click();
 	const reaction = host.page.locator('[data-testid="reaction"]').first();
 	await expect(reaction).toBeVisible(connected);
 	const animation = await reaction.evaluate((el) => getComputedStyle(el).animationName);

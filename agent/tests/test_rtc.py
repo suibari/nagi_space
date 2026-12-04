@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from space_agent.rtc import connect_safely
+from space_agent.rtc import connect_safely, publish_safely
 
 
 class FakeRoom:
@@ -33,3 +33,31 @@ async def test_connect_normally():
     room = FakeRoom()
     await connect_safely(room, "ws://x", "t", None)
     assert room.connected and not room.disconnected
+
+
+class FakeParticipant:
+    def __init__(self, fail):
+        self.fail, self.sent = fail, []
+
+    async def publish_data(self, payload, reliable, topic):
+        if self.fail:
+            raise RuntimeError("data channel closed")
+        self.sent.append((payload, topic))
+
+
+class PublishRoom:
+    def __init__(self, fail):
+        self.local_participant = FakeParticipant(fail)
+
+
+async def test_publish_failure_is_logged_not_raised():
+    logs = []
+    room = PublishRoom(fail=True)
+    assert await publish_safely(room, b"x", "t", logs.append) is False
+    assert len(logs) == 1
+
+
+async def test_publish_succeeds():
+    room = PublishRoom(fail=False)
+    assert await publish_safely(room, b"x", "t", lambda _: None) is True
+    assert room.local_participant.sent == [(b"x", "t")]

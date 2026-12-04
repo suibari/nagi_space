@@ -1,7 +1,7 @@
 import type { KeyValueStore } from '../store/types';
 
 /** 1件の長さの上限（書記素で数える。COMM-01） */
-export const COMMENT_MAX_GRAPHEMES = 30;
+export const COMMENT_MAX_GRAPHEMES = 100;
 /** 1人が10秒間に送れる数（COMM-03）。絵文字の枠とは別に数える */
 export const COMMENT_LIMIT = 3;
 export const COMMENT_WINDOW_SECONDS = 10;
@@ -21,7 +21,8 @@ const graphemes = (value: string) => [
  * 変える文字）は空白にし、空白をまとめてから数える。通らなければ undefined。
  */
 export function normalizeComment(raw: unknown): string | undefined {
-	if (typeof raw !== 'string' || raw.length > 1000) return undefined;
+	// 書記素で数える前の荒い上限。ZWJ でつないだ絵文字は1字で10符号単位を超える
+	if (typeof raw !== 'string' || raw.length > 4000) return undefined;
 	const text = raw
 		// 絵文字をつなぐ ZWJ と旗のタグ文字は書式文字でも残す（絵文字が分かれてしまうため）
 		.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, (c) =>

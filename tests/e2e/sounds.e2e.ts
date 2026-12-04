@@ -56,7 +56,6 @@ test('入室・参加希望・承認・コメントの音を、聞く人を分�
 	expect(await soundsOf(host.page)).not.toContain('offer');
 
 	// コメント：送った人以外に
-	await listener.page.getByRole('button', { name: 'リアクション' }).click();
 	await listener.page.getByLabel('コメント', { exact: true }).fill('きこえる');
 	await listener.page.getByTestId('comment-form').getByRole('button', { name: '送る' }).click();
 	await expect.poll(() => soundsOf(host.page), connected).toContain('comment');

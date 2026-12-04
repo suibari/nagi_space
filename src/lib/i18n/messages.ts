@@ -147,6 +147,7 @@ const ja = {
 			title: '字幕とコメント',
 			notice:
 				'ホストとスピーカーの発話は字幕として、コメントとあわせて入室者全員に表示されます。保存はしません。',
+			ownHidden: '自分の発話の字幕は、自分の画面には出ません（ほかの人には表示されます）。',
 			paused: '字幕は一時停止中です。',
 			empty: 'まだ字幕やコメントはありません。',
 			separator: '：'
@@ -167,6 +168,7 @@ const ja = {
 			search: '絵文字をさがす',
 			favorites: 'お気に入り',
 			recent: '最近使った絵文字',
+			quick: 'よく使う絵文字',
 			custom: 'カスタム絵文字',
 			unicode: '絵文字',
 			none: '見つかりませんでした',
@@ -508,6 +510,8 @@ const en: typeof ja = {
 			title: 'Captions and comments',
 			notice:
 				'What the host and speakers say is shown to everyone as captions, along with comments. Nothing is saved.',
+			ownHidden:
+				'Captions of what you say are not shown on your own screen (others still see them).',
 			paused: 'Captions are paused.',
 			empty: 'No captions or comments yet.',
 			separator: ': '
@@ -528,6 +532,7 @@ const en: typeof ja = {
 			search: 'Search emoji',
 			favorites: 'Favorites',
 			recent: 'Recently used',
+			quick: 'Frequently used emoji',
 			custom: 'Custom emoji',
 			unicode: 'Emoji',
 			none: 'No results',

@@ -1,6 +1,6 @@
 import type { OAuthSession } from '@atproto/oauth-client-node';
 import { describe, expect, it } from 'vitest';
-import { fetchEmojiFavorites, getCustomEmoji, searchCustomEmojis } from './emoji';
+import { fetchEmojiFavorites, getCustomEmoji, searchEmojis } from './emoji';
 
 const APPVIEW = 'https://appview.example';
 const respond =
@@ -8,31 +8,51 @@ const respond =
 	async () =>
 		new Response(JSON.stringify(body), { status });
 
-describe('searchCustomEmojis', () => {
-	it('カスタム絵文字の一覧を、表示用のURLにして返す', async () => {
-		const result = await searchCustomEmojis(
-			'ねこ',
+describe('searchEmojis', () => {
+	it('意味検索で、カスタム絵文字を表示用のURLにし、Unicode 絵文字も返す', async () => {
+		let asked: URL | undefined;
+		const result = await searchEmojis(
+			'うれしい',
 			APPVIEW,
-			respond(200, {
-				emojis: [
-					{
-						uri: 'at://a/blue.moji.collection.item/1',
-						name: 'neko',
-						url: '/api/blob/a/1',
-						alt: 'ねこ'
-					},
-					{ name: 'broken' }
-				]
-			})
-		);
-		expect(result).toEqual([
-			{
-				uri: 'at://a/blue.moji.collection.item/1',
-				name: 'neko',
-				url: 'https://appview.example/api/blob/a/1',
-				alt: 'ねこ'
+			{ preferRepo: 'did:plc:me' },
+			async (input) => {
+				asked = new URL(String(input));
+				return new Response(
+					JSON.stringify({
+						emojis: [
+							{
+								uri: 'at://a/blue.moji.collection.item/1',
+								name: 'neko',
+								url: '/api/blob/a/1',
+								alt: 'ねこ'
+							},
+							{ name: 'broken' }
+						],
+						unicode: [{ emoji: '😊', labelJa: 'にっこり', labelEn: 'smiling' }, { emoji: 1 }]
+					}),
+					{ status: 200 }
+				);
 			}
-		]);
+		);
+		expect(asked?.searchParams.get('semantic')).toBe('true');
+		expect(asked?.searchParams.get('includeUnicode')).toBe('true');
+		expect(asked?.searchParams.get('preferRepo')).toBe('did:plc:me');
+		expect(result).toEqual({
+			custom: [
+				{
+					uri: 'at://a/blue.moji.collection.item/1',
+					name: 'neko',
+					url: 'https://appview.example/api/blob/a/1',
+					alt: 'ねこ'
+				}
+			],
+			unicode: [{ emoji: '😊', labelJa: 'にっこり', labelEn: 'smiling' }]
+		});
+	});
+
+	it('Unicode 絵文字が返らなければ unicode を付けない', async () => {
+		const result = await searchEmojis('ねこ', APPVIEW, {}, respond(200, { emojis: [] }));
+		expect(result).toEqual({ custom: [] });
 	});
 });
 

@@ -40,7 +40,21 @@ createServer((req, res) => {
 	};
 	if (url.pathname === '/xrpc/com.suibari.nagi.searchEmojis') {
 		const q = url.searchParams.get('q') ?? '';
-		return json(res, 200, { emojis: q.includes('neko') || q.includes('ねこ') ? [neko] : [] });
+		// 意味検索（semantic）では、名前に無い語でも意味の近いものを返す（REACT-02）
+		const semantic = url.searchParams.get('semantic') === 'true';
+		const hit = q.includes('neko') || q.includes('ねこ') || (semantic && q.includes('どうぶつ'));
+		return json(res, 200, {
+			emojis: hit ? [neko] : [],
+			...(semantic && url.searchParams.get('includeUnicode') === 'true'
+				? {
+						unicode: q.includes('どうぶつ')
+							? [{ emoji: '🐶', labelJa: 'いぬのかお', labelEn: 'dog face' }]
+							: q.includes('ねこ')
+								? [{ emoji: '🐱', labelJa: 'ねこのかお', labelEn: 'cat face' }]
+								: []
+					}
+				: {})
+		});
 	}
 	if (url.pathname === '/xrpc/com.suibari.nagi.getEmoji') {
 		return url.searchParams.get('uri') === neko.uri

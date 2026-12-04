@@ -4,6 +4,9 @@ import type { KeyValueStore } from './store/types';
 export const DEFAULT_NAGI_APPVIEW_URL = 'https://nagi-api.suibari.com';
 const CACHE_TTL_SECONDS = 300;
 export const REGISTRATION_PREFIX = 'nagi:registration:';
+/** 登録済みと確かめられた最後の結果。AppView に届かないときにだけ使う（ACC-02） */
+export const LAST_REGISTERED_PREFIX = 'nagi:registered-last:';
+const LAST_REGISTERED_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export type Registration = 'registered' | 'unregistered';
 
@@ -58,6 +61,7 @@ export async function fetchRegistration(
 
 /**
  * 結果を5分だけ覚えておく。確認できなかったときは覚えない。
+ * 登録済みの結果は別に7日覚え、AppView に届かないときだけ代わりに使う。
  * cached に、先にまとめて読んだ値（hooks で OAuth セッションと一緒に取得したもの）を渡せる。
  */
 export function createRegistrationChecker(
@@ -69,8 +73,22 @@ export function createRegistrationChecker(
 		const key = REGISTRATION_PREFIX + did;
 		const hit = cached === undefined ? await store.get(key) : cached;
 		if (hit) return JSON.parse(hit) as RegistrationResult;
-		const result = await fetchRegistration(did, appviewUrl, fetchImpl);
+		let result: RegistrationResult;
+		try {
+			result = await fetchRegistration(did, appviewUrl, fetchImpl);
+		} catch (cause) {
+			// 一度登録済みと確かめられた人は、AppView に届かない間は前回の結果で通す（ACC-02）
+			if (!(cause instanceof AppViewUnavailableError)) throw cause;
+			const last = await store.get(LAST_REGISTERED_PREFIX + did);
+			if (!last) throw cause;
+			return JSON.parse(last) as RegistrationResult;
+		}
 		await store.set(key, JSON.stringify(result), { ttlSeconds: CACHE_TTL_SECONDS });
+		if (result.registration === 'registered')
+			await store.set(LAST_REGISTERED_PREFIX + did, JSON.stringify(result), {
+				ttlSeconds: LAST_REGISTERED_TTL_SECONDS
+			});
+		else await store.del(LAST_REGISTERED_PREFIX + did);
 		return result;
 	};
 }

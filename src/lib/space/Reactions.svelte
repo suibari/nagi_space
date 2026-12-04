@@ -1,10 +1,14 @@
 <script lang="ts">
 	/**
-	 * 絵文字リアクション（REACT-01）。届いた絵文字は画面の上を下から上へ大きく流し、送るときは
-	 * 操作バーの上に開くシートから選ぶ。流す層は操作を受け付けないので、ボタンは覆わない。
+	 * 絵文字リアクションとコメントの送信（REACT-01・COMM-01）。届いたものは画面の上を下から上へ流す。
+	 * 送るところは、操作バーのすぐ上に常に置く「送る段」（コメントの入力欄とよく使う絵文字の列）と、
+	 * 全部の絵文字から探すシートの2つ。送っても閉じず、高さも変えない（LOOK-05）。
+	 * 流す層は操作を受け付けないので、ボタンは覆わない。
 	 */
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import EmojiButton from '#lib/emoji/EmojiButton.svelte';
 	import EmojiPicker from '#lib/emoji/EmojiPicker.svelte';
+	import { loadRecent, pushRecent } from '#lib/emoji/recent.ts';
 	import { choiceKey, type EmojiChoice } from '#lib/emoji/types.ts';
 	import { messages, type Locale } from '#lib/i18n/messages.ts';
 	import Avatar from '#lib/ui/Avatar.svelte';
@@ -16,7 +20,14 @@
 	const SHOW_MS = 3200;
 	const MAX_SHOWN = 30;
 	/** コメントの長さの上限（COMM-01。サーバーでも確かめる） */
-	const COMMENT_MAX = 30;
+	const COMMENT_MAX = 100;
+	/** 残りの字数を出し始める残り */
+	const COUNT_FROM = 20;
+	/** よく使う絵文字の列に並べる数と、足りないときの既定 */
+	const QUICK_MAX = 16;
+	const DEFAULT_EMOJIS = ['👏', '😂', '🥰', '🎉', '🙌', '💯', '🔥', '👀'];
+	/** 失敗の表示を消すまで */
+	const ERROR_MS = 4000;
 
 	type From = { did: string; name: string; avatar?: string };
 	/** 流れる表示に出すもの。絵文字（REACT-01）かコメント（COMM-02） */
@@ -53,14 +64,29 @@
 	const tc = $derived(messages[locale].space.comment);
 
 	let shown = $state<Shown[]>([]);
-	let limited = $state(false);
-	let failed = $state(false);
 	let sending = $state<string>();
 	let draft = $state('');
 	let commentPending = $state(false);
-	let commentLimited = $state(false);
-	let commentFailed = $state(false);
+	let error = $state<string>();
+	let errorTimer: ReturnType<typeof setTimeout> | undefined;
+	let input = $state<HTMLInputElement>();
+	let favorites = $state<EmojiChoice[]>([]);
+	/** 入室したときの並び。送るたびに並べ替えると押す位置がずれるので、入室中は動かさない */
+	let recent = $state<EmojiChoice[]>([]);
 	let nextId = 0;
+
+	const quick = $derived.by(() => {
+		const seen = new Set<string>();
+		const defaults: EmojiChoice[] = DEFAULT_EMOJIS.map((emoji) => ({ kind: 'unicode', emoji }));
+		return [...favorites, ...recent, ...defaults]
+			.filter((choice) => {
+				const key = choiceKey(choice);
+				if (seen.has(key)) return false;
+				seen.add(key);
+				return true;
+			})
+			.slice(0, QUICK_MAX);
+	});
 
 	const segmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
 	const draftLength = $derived([...segmenter.segment(draft.trim())].length);
@@ -76,7 +102,7 @@
 			from,
 			...content,
 			// コメントは幅があるので、画面の端で切れないよう中央寄りに出す
-			x: content.text ? 30 + Math.random() * 40 : 8 + Math.random() * 76,
+			x: content.text ? 40 + Math.random() * 20 : 8 + Math.random() * 76,
 			drift: Math.round((Math.random() - 0.5) * 48)
 		};
 		// 表示が終わったら消す。保存はしない（REACT-04・COMM-04）
@@ -85,7 +111,19 @@
 		onshown?.(content.text ? 'comment' : 'reaction', from.did);
 	}
 
+	/** 失敗は送る段の上に重ねて出し、しばらくして消す。段の高さは変えない */
+	function fail(message: string) {
+		error = message;
+		clearTimeout(errorTimer);
+		errorTimer = setTimeout(() => (error = undefined), ERROR_MS);
+	}
+
 	onMount(() => {
+		recent = loadRecent();
+		void fetch('/emoji/favorites')
+			.then((response) => (response.ok ? response.json() : { favorites: [] }))
+			.then((body: { favorites: EmojiChoice[] }) => (favorites = body.favorites))
+			.catch(() => undefined);
 		connection.onReaction = (raw) => {
 			const message = raw as { type?: string; from?: From; choice?: EmojiChoice };
 			if (message.type === 'reaction' && message.from && message.choice)
@@ -98,53 +136,45 @@
 		};
 		connection.commentListeners.add(onComment);
 		return () => {
+			clearTimeout(errorTimer);
 			connection.onReaction = undefined;
 			connection.commentListeners.delete(onComment);
 		};
 	});
 
-	/** 送れたらシートを閉じ、自分の送ったものが流れるのを見せる（REACT-01・COMM-01） */
-	function closeAfterSent() {
-		open = false;
-		document.getElementById('reaction-toggle')?.focus();
-	}
-
 	async function sendComment(event: SubmitEvent) {
 		event.preventDefault();
 		if (!canSend) return;
 		commentPending = true;
-		commentLimited = false;
-		commentFailed = false;
+		error = undefined;
 		try {
 			const response = await fetch(`/s/${spaceId}/comment`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ text: draft })
 			}).catch(() => undefined);
-			if (response?.ok) {
-				draft = '';
-				closeAfterSent();
-			}
-			commentLimited = response?.status === 429;
-			commentFailed = !response?.ok && !commentLimited;
+			if (response?.ok) draft = '';
+			else fail(response?.status === 429 ? tc.rateLimited : tc.failed);
 		} finally {
 			commentPending = false;
 		}
+		// 続けて書けるよう、入力欄にフォーカスを残す（COMM-01）
+		await tick();
+		input?.focus();
 	}
 
 	async function send(choice: EmojiChoice) {
 		sending = choiceKey(choice);
-		limited = false;
-		failed = false;
+		error = undefined;
+		// 最近使った絵文字は保存だけして、入室中の並びは動かさない
+		pushRecent(choice);
 		try {
 			const response = await fetch(`/s/${spaceId}/react`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ choice })
 			}).catch(() => undefined);
-			limited = response?.status === 429;
-			failed = !response?.ok && !limited;
-			if (response?.ok) closeAfterSent();
+			if (!response?.ok) fail(response?.status === 429 ? t.rateLimited : t.failed);
 		} finally {
 			sending = undefined;
 		}
@@ -161,7 +191,7 @@
 			data-from={item.from.did}
 		>
 			{#if item.text !== undefined}
-				<!-- コメントは文字として出す（COMM-03） -->
+				<!-- コメントは文字として出す（COMM-03）。長いものは3行で省略し、欄には全文を出す（COMM-02） -->
 				<span class="bubble" data-testid="flowing-comment">
 					<Avatar src={item.from.avatar} name={item.from.name} size={22} />
 					<span class="bubble-text">{item.text}</span>
@@ -190,40 +220,55 @@
 				<Icon name="x" size={18} />
 			</button>
 		</div>
+		<EmojiPicker {locale} {favorites} {recent} onpick={send} pendingKey={sending} />
+	</div>
+{/if}
+
+<!-- 送る段（LOOK-05）。高さを変えないので、失敗の表示は上に重ねる -->
+<div class="dock" data-testid="send-dock">
+	<div class="dock-inner">
+		{#if error}
+			<p role="alert" class="dock-error">{error}</p>
+		{/if}
 		{#if allowComments}
 			<form class="comment-form" onsubmit={sendComment} data-testid="comment-form">
-				<input
-					type="text"
-					class="field"
-					bind:value={draft}
-					placeholder={tc.placeholder}
-					aria-label={tc.label}
-					aria-describedby="comment-count"
-					enterkeyhint="send"
-				/>
+				<span class="field-wrap">
+					<input
+						bind:this={input}
+						type="text"
+						class="field"
+						bind:value={draft}
+						placeholder={tc.placeholder}
+						aria-label={tc.label}
+						aria-describedby="comment-count"
+						enterkeyhint="send"
+					/>
+					<span
+						id="comment-count"
+						class="count"
+						class:text-danger={draftLength > COMMENT_MAX}
+						class:shown={COMMENT_MAX - draftLength <= COUNT_FROM}
+						aria-live="polite"
+					>
+						{#if COMMENT_MAX - draftLength <= COUNT_FROM}
+							{draftLength > COMMENT_MAX
+								? tc.tooLong(COMMENT_MAX)
+								: tc.remaining(COMMENT_MAX - draftLength)}
+						{/if}
+					</span>
+				</span>
 				<Button type="submit" variant="primary" pending={commentPending} disabled={!canSend}>
 					{tc.send}
 				</Button>
 			</form>
-			<p
-				id="comment-count"
-				class="mt-1 text-xs"
-				class:text-danger={draftLength > COMMENT_MAX}
-				class:text-muted={draftLength <= COMMENT_MAX}
-			>
-				{draftLength > COMMENT_MAX
-					? tc.tooLong(COMMENT_MAX)
-					: tc.remaining(COMMENT_MAX - draftLength)}
-			</p>
-			{#if commentLimited}<p role="alert" class="text-sm text-danger">{tc.rateLimited}</p>{/if}
-			{#if commentFailed}<p role="alert" class="text-sm text-danger">{tc.failed}</p>{/if}
-			<hr class="my-3 border-line" />
 		{/if}
-		{#if limited}<p role="alert" class="text-sm text-danger">{t.rateLimited}</p>{/if}
-		{#if failed}<p role="alert" class="text-sm text-danger">{t.failed}</p>{/if}
-		<EmojiPicker {locale} onpick={send} pendingKey={sending} />
+		<div class="quick" role="group" aria-label={t.quick} data-testid="quick-emojis">
+			{#each quick as choice (choiceKey(choice))}
+				<EmojiButton {choice} pendingKey={sending} onpick={() => send(choice)} />
+			{/each}
+		</div>
 	</div>
-{/if}
+</div>
 
 <style>
 	/* 中央の段（640px）の幅で流す。広い画面で本文から離れた端に出さない */
@@ -239,7 +284,7 @@
 		}
 	}
 	.reaction-layer {
-		inset-block: 56px 80px;
+		inset-block: 56px calc(80px + var(--dock-h, 0px));
 		z-index: 20;
 		overflow: hidden;
 		pointer-events: none;
@@ -256,16 +301,18 @@
 		font-size: 48px;
 		line-height: 1;
 	}
+	/* 横長のカスタム絵文字は高さを揃えて幅を保つ（REACT-01） */
 	.emoji-img {
-		inline-size: 48px;
 		block-size: 48px;
+		inline-size: auto;
+		max-inline-size: 160px;
 		object-fit: contain;
 	}
 	.bubble {
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
-		max-inline-size: 240px;
+		max-inline-size: min(240px, calc(100vw - 48px));
 		padding: 6px 12px 6px 6px;
 		border: 1px solid var(--line);
 		border-radius: 999px;
@@ -275,11 +322,76 @@
 		line-height: 1.35;
 	}
 	.bubble-text {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		overflow: hidden;
 		overflow-wrap: anywhere;
+	}
+	.dock {
+		position: fixed;
+		inset-inline: 0;
+		inset-block-end: calc(68px + env(safe-area-inset-bottom));
+		z-index: 26;
+		box-sizing: border-box;
+		block-size: var(--dock-h);
+		border-block-start: 1px solid var(--line);
+		background: var(--overlay);
+		backdrop-filter: blur(12px);
+	}
+	/* 帯は操作バーと同じく横幅いっぱい、中身は操作バーと同じ幅にそろえる */
+	.dock-inner {
+		position: relative;
+		max-inline-size: 640px;
+		margin-inline: auto;
+		padding: 6px 8px 0;
+	}
+	.dock-error {
+		position: absolute;
+		inset-inline: 8px;
+		inset-block-end: calc(100% + 6px);
+		padding: 6px 12px;
+		border-radius: var(--radius-md);
+		background: var(--surface-1);
+		border: 1px solid var(--line);
+		color: var(--danger);
+		font-size: 0.875rem;
 	}
 	.comment-form {
 		display: flex;
 		gap: 8px;
+		block-size: 44px;
+	}
+	.field-wrap {
+		position: relative;
+		flex: 1;
+		min-inline-size: 0;
+	}
+	.field-wrap .field {
+		inline-size: 100%;
+		padding-inline-end: 84px;
+	}
+	.count {
+		position: absolute;
+		inset-inline-end: 10px;
+		inset-block-start: 50%;
+		translate: 0 -50%;
+		color: var(--text-muted);
+		font-size: 0.75rem;
+		pointer-events: none;
+	}
+	.count.text-danger {
+		color: var(--danger);
+	}
+	.quick {
+		display: flex;
+		gap: 2px;
+		block-size: 48px;
+		align-items: center;
+		overflow-x: auto;
+		overflow-y: hidden;
+		scrollbar-width: none;
 	}
 	.from {
 		position: absolute;
@@ -329,7 +441,7 @@
 	.sheet {
 		position: fixed;
 		inset-inline: 0;
-		inset-block-end: calc(68px + env(safe-area-inset-bottom));
+		inset-block-end: calc(68px + var(--dock-h, 0px) + env(safe-area-inset-bottom));
 		z-index: 25;
 		max-inline-size: 640px;
 		margin-inline: auto;

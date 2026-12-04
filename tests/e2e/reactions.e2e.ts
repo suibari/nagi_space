@@ -25,8 +25,8 @@ test('聴衆が送った絵文字は全員の画面に送った人と一緒に�
 	const listener = await openAs(browser);
 	await join(listener.page, path);
 
-	await listener.page.getByRole('button', { name: 'リアクション' }).click();
-	await listener.page.getByTestId('emoji-picker').locator('[data-emoji="u:🎉"]').click();
+	// よく使う絵文字の列は操作バーの上に常にあり、1回押すだけで送れる
+	await listener.page.getByTestId('quick-emojis').locator('[data-emoji="u:🎉"]').click();
 	const onHost = host.page.locator(`[data-testid="reaction"][data-from="${listener.did}"]`);
 	await expect(onHost).toContainText('🎉', connected);
 	await expect(listener.page.locator('[data-testid="reaction"]')).toContainText('🎉');
@@ -60,6 +60,13 @@ test('カスタム絵文字を検索して送れ、検索結果ではUnicode絵�
 	await expect(
 		host.page.locator(`[data-testid="reaction"][data-from="${listener.did}"] img`)
 	).toHaveAttribute('alt', 'ねこ', connected);
+	// 送ってもシートは閉じない（REACT-01）
+	await expect(picker).toBeVisible();
+
+	// 名前に無い語でも、意味の近いカスタム絵文字と Unicode 絵文字が出る
+	await picker.getByLabel('絵文字をさがす').fill('どうぶつ');
+	await expect(custom).toBeVisible(connected);
+	await expect(picker.locator('[data-emoji="u:🐶"]')).toBeVisible();
 
 	// 存在しないカスタム絵文字は送れない
 	const response = await react(listener.page, path, {
@@ -86,11 +93,12 @@ test('短時間に送りすぎた分は配られず、少し待つよう表示�
 		host.page.locator(`[data-testid="reaction"][data-from="${listener.did}"]`)
 	).toHaveCount(8, connected);
 
-	await listener.page.getByRole('button', { name: 'リアクション' }).click();
-	await listener.page.getByTestId('emoji-picker').locator('[data-emoji="u:👏"]').click();
+	const quick = listener.page.getByTestId('quick-emojis');
+	const before = await quick.boundingBox();
+	await quick.locator('[data-emoji="u:👏"]').click();
 	await expect(listener.page.getByText('少し待ってから送ってください。')).toBeVisible();
-	// 送れなかったときはシートを開いたままにする（REACT-01）
-	await expect(listener.page.getByTestId('emoji-picker')).toBeVisible();
+	// 送れなかったときも、列の位置は動かない（REACT-01）
+	expect(await quick.boundingBox()).toEqual(before);
 	await cleanup(host.did, listener.did);
 });
 
@@ -143,6 +151,11 @@ test('Nagi のお気に入りの絵文字を、選択の先頭に並べる', asy
 		]),
 		{ ttlSeconds: 300 }
 	);
+	await host.page.reload();
+	await expect(host.page.getByTestId('connection-state')).toHaveText('接続しました', connected);
+	await expect(
+		host.page.getByTestId('quick-emojis').locator('[data-emoji]').first()
+	).toHaveAttribute('data-emoji', 'u:🦊');
 	await host.page.getByRole('button', { name: 'リアクション' }).click();
 	const picker = host.page.getByTestId('emoji-picker');
 	await expect(picker.locator('h4').first()).toHaveText('お気に入り');

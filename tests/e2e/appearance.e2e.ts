@@ -101,7 +101,7 @@ test('幅360pxでも、botたんがいるSpaceを横スクロールせずに使�
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
 	expect(overflow).toBeLessThanOrEqual(0);
-	for (const id of ['captions', 'bot-avatar', 'emoji-picker']) {
+	for (const id of ['captions', 'bot-avatar', 'emoji-picker', 'quick-emojis', 'comment-form']) {
 		await expect(host.page.getByTestId(id)).toBeVisible();
 	}
 	await cleanup(host.did);
