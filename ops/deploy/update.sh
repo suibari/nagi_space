@@ -59,7 +59,11 @@ main() {
     echo "起動を確かめられない: ${target:0:7}" >&2
     if [[ -n "$previous" && "$previous" != "$release" && -d "$previous" ]]; then
       switch_to "$previous"
-      echo "前の版に戻した: $(basename "$previous" | cut -c1-7)" >&2
+      if healthy; then
+        echo "前の版に戻した: $(basename "$previous" | cut -c1-7)" >&2
+      else
+        echo "前の版に戻したが、これも起動を確かめられない" >&2
+      fi
     fi
     exit 1
   fi
