@@ -7,6 +7,7 @@ import {
 	type OAuthClientMetadataInput,
 	type RuntimeLock
 } from '@atproto/oauth-client-node';
+import { createSafeFetch } from '../safeFetch';
 import { OAUTH_SCOPE } from './scope';
 
 export const CALLBACK_PATH = '/oauth/callback';
@@ -63,6 +64,8 @@ export async function createOAuthClient(deps: OAuthClientDeps): Promise<NodeOAut
 			? undefined
 			: [await JoseKey.fromImportable(deps.privateKeyJwk, 'key1')];
 	return new NodeOAuthClient({
+		// メタデータの取得先と PAR の送信先は、ログインを試みる人の PDS が決める
+		fetch: createSafeFetch(),
 		clientMetadata,
 		keyset,
 		stateStore: deps.stateStore,

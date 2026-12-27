@@ -3,6 +3,9 @@
  * listRecords から読み、その場で整えて返す。保存せず、本文はログに出さない。
  */
 
+import { createSafeFetch } from '../safeFetch';
+
+const safeFetch = createSafeFetch();
 const COLLECTION = 'com.suibari.nagi.post';
 const DAYS = 7;
 const MAX_POSTS = 20;
@@ -86,7 +89,7 @@ export function hostContext(name: string, posts: HostPost[], now = new Date()): 
 export async function fetchHostPosts(
 	did: string,
 	resolveDidDoc: (did: string, signal: AbortSignal) => Promise<DidDocument>,
-	fetchImpl: typeof fetch = fetch,
+	fetchImpl: typeof fetch = safeFetch,
 	now = new Date()
 ): Promise<HostPost[]> {
 	const signal = AbortSignal.timeout(TIMEOUT_MS);
@@ -122,7 +125,7 @@ export async function contextForSpace(
 		host: { handle: string; displayName?: string };
 	},
 	resolveDidDoc: (did: string, signal: AbortSignal) => Promise<DidDocument>,
-	fetchImpl: typeof fetch = fetch,
+	fetchImpl: typeof fetch = safeFetch,
 	now = new Date()
 ): Promise<string> {
 	if (space.kind !== 'bot') return '';

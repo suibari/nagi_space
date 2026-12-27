@@ -12,14 +12,19 @@ Nagi Space のアプリを Zorin（suibari-zorin）の systemd のユーザー�
 
 声は LiveKit Cloud とブラウザの間を直接流れるので、トンネルは通りません。
 
-| ファイル                             | 置き場所・役割                                                        |
-| ------------------------------------ | --------------------------------------------------------------------- |
-| `nagi-space.service`                 | `~/.config/systemd/user/`。アプリ本体                                 |
-| `nagi-space-update.service`/`.timer` | `~/.config/systemd/user/`。15分ごとに main を見て作り直す             |
-| `env.example`                        | `~/.config/nagi-space/env`（`chmod 600`）のひな形                     |
-| `update.sh`                          | チェックアウト（`~/services/nagi-space`）から直接動かす更新スクリプト |
+| ファイル                             | 置き場所・役割                                                               |
+| ------------------------------------ | ---------------------------------------------------------------------------- |
+| `nagi-space.service`                 | `~/.config/systemd/user/`。アプリ本体                                        |
+| `nagi-space-update.service`/`.timer` | `~/.config/systemd/user/`。15分ごとに main を見て、CI に通っていれば作り直す |
+| `env.example`                        | `~/.config/nagi-space/env`（`chmod 600`）のひな形                            |
+| `build.env`                          | ビルドのときだけ使うダミーの値。本番の値は書かない                           |
+| `update.sh`                          | チェックアウト（`~/services/nagi-space`）から直接動かす更新スクリプト        |
 
 `update.sh` は `~/services/nagi-space-releases/<コミット>` に版ごとのフォルダを作り、ビルドが済んでから `current` を切り替えて再起動します。起動を確かめられなければ前の版に戻し、その版は自動更新では試し直しません。版は新しい順に3つ残します（1つ約400MB）。
+
+依存のインストールスクリプトは動かさず（`npm ci --ignore-scripts`）、ビルドには本番の秘密の代わりに `build.env` のダミーの値を渡します。`src/env.ts` に省略できない変数を加えたら、`build.env` にも加えます（忘れると CI のビルドが失敗します）。インストールスクリプトが要る依存を入れるときは、`update.sh` と `.github/workflows/ci.yml` でその依存だけ `npm rebuild <名前>` を足します。
+
+ただし、ビルドも本番と同じ利用者で動くので、main に悪意のあるコードが入れば `~/.config/nagi-space/env` を直接読めます。これを防ぐのは main のブランチ保護と専用の利用者で、このリポジトリの変更だけでは防げません。
 
 ## 環境変数
 
@@ -66,6 +71,12 @@ adapter-node の設定（`HOST`・`PORT`・`ORIGIN`・`KEEP_ALIVE_TIMEOUT` な�
 ```sh
 mkdir -p ~/.config/nagi-space && chmod 700 ~/.config/nagi-space
 node ~/services/nagi-space/ops/deploy/env-from-backup.mjs ~/work/nagi_space/.env.production.local ~/.config/nagi-space/env
+```
+
+控えには本番の秘密が入っているので、先に本人だけが読めるようにします。移行を終えたら消します（[手順 8](#8-自動更新と片付け)）。
+
+```sh
+chmod 600 ~/work/nagi_space/.env.production.local
 ```
 
 既に `~/.config/nagi-space/env` があれば上書きせずに止まります。終わると、まだ空の変数の名前を表示します。`R2_ACCOUNT_ID`・`OPERATOR_DIDS`・`SPACE_CREATOR_ALLOWLIST` は Vercel から写し、`R2_ACCESS_KEY_ID`・`R2_SECRET_ACCESS_KEY` は再発行します。
@@ -212,6 +223,13 @@ journalctl --user -u nagi-space-agent -n 20
 
 2. 1週間ほど問題が無ければ、Vercel のプロジェクトの Git 連携とドメインを外し、R2 の古いトークンを消します。`sensitive` の値は読み戻せないので、`~/.config/nagi-space/env` の値で動いていることを確かめてからプロジェクトを消します。
 
+3. 同じときに、手元の控えを消します。使わない秘密の写しを残さないためと、開発用のチェックアウトで `npm run build` や `npm run preview` をすると Vite が `.env.production.local` を読み、本番の値が混ざるためです。残したい値は、消す前にパスワードマネージャーへ移します。
+
+   ```sh
+   ls -l ~/work/nagi_space/.env.production.local ~/.config/nagi-space/env   # env が 600 であることも見る
+   rm ~/work/nagi_space/.env.production.local
+   ```
+
 ## 戻し方
 
 - **新しい版だけが悪いとき**：タイマーを止めてから、前の版に切り替えます。直した版が main に入ったら、タイマーを戻します。
@@ -231,7 +249,27 @@ journalctl --user -u nagi-space-agent -n 20
 - 手で更新：`~/services/nagi-space/ops/deploy/update.sh`
 - env を変えたら：`systemctl --user restart nagi-space`
 - 更新のときは再起動の間（実測で約0.3秒）だけ要求が失敗します。LiveKit の接続は切れません。
+- 自動更新は、main のそのコミットの CI（`.github/workflows/ci.yml`）が成功するまで待ちます。CI が失敗したとき、動いていないとき、GitHub に届かないときは今の版のまま動かし続け、15分ごとに見直します。見送った理由は更新の記録に出ます。CI の成功は、だれかが承認したことの確認ではありません。
+- 手で更新するとき（`--if-changed` なし）は CI を見ません。
 - 自動更新が反映するのはアプリだけです。`agent/`（space-agent）とユニットファイルの変更、DB のマイグレーションは手で反映します。新しいマイグレーションや環境変数が要る変更は、main に入れる前に済ませます。
+
+## アプリの隔離
+
+`nagi-space.service` は、アプリが乗っ取られても被害が広がりにくいように隔離しています。ホームは自分のビルド以外が見えず、ファイルには書けず、`sudo` と docker は使えません。`/tmp` だけは専用の場所に書けます。
+
+ユニットの変更は自動更新では反映されないので、手で写します。
+
+```sh
+cp ~/services/nagi-space/ops/deploy/nagi-space.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user restart nagi-space
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8795/api/live   # 200
+systemctl --user show nagi-space -p NoNewPrivileges -p ProtectHome          # yes と tmpfs
+```
+
+起動しないときは、`git -C ~/services/nagi-space show <前のコミット>:ops/deploy/nagi-space.service` で前のユニットに戻します。
+
+宛先の制限（`IPAddressDeny`）は入れていません。ユーザーユニットでは効かず（警告が出て無視される）、システムのユニットにしても、cloudflared からの要求（127.0.0.1）と名前解決（127.0.0.53）を同じ範囲で受けるので、ループバックは止められないためです。利用者が送信先を決められる通信は、アプリの側（`src/lib/server/safeFetch.ts`）で止めます。
 
 ## space-agent の接続先
 

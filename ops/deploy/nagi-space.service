@@ -24,6 +24,30 @@ RestartSec=5
 # Zorin の他のサービス（GPU・音声）を押さないようにする
 MemoryMax=1500M
 CPUQuota=200%
+# 乗っ取られても、このマシンのほかのものへ広がりにくくする（ops/deploy/README.md「アプリの隔離」）。
+# アプリはファイルに書かず、自分のビルド以外のホームも読まない。env は systemd が先に読むので見えなくてよい
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindReadOnlyPaths=%h/services/nagi-space-releases
+# 実行ユーザーは docker グループなので、ソケットに届くと root と同じことができる
+InaccessiblePaths=-/run/docker.sock -/run/containerd
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+UMask=0077
 
 [Install]
 WantedBy=default.target
