@@ -162,6 +162,8 @@ sudo systemctl restart cloudflared   # 同じトンネルの feed・tts・nagi-o
 
 ### 5. DNS を切り替える
 
+先に、追加プライバシーポリシーの新しい文面（OpenSpec の change `move-hosting-to-home-server`）がオーナーに承認され、動かしている版に入っていることを確かめます。最終更新日（`src/lib/legal/meta.ts` の `PRIVACY_LAST_UPDATED`）は切り替える日に合わせます。
+
 1. Cloudflare の DNS で、`nagi-space` の今のレコード（Vercel への CNAME、DNS only）の値を控えます。戻すときに使います。
 2. トンネルへの CNAME に変えます。画面なら、同じレコードの Target を `<config.yml の tunnel の UUID>.cfargotunnel.com`、Proxy status を Proxied にします。コマンドなら次のとおりです。
 

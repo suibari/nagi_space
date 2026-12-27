@@ -10,6 +10,8 @@ export type LegalSection = { id: string; title: string; blocks: LegalBlock[] };
 
 export type LegalDoc = {
 	title: string;
+	/** 最終更新日（YYYY-MM-DD、LEGAL-03） */
+	updated: string;
 	/** 冒頭の、Nagi 本体の規約との関係（LEGAL-03） */
 	intro: Inline[];
 	sections: LegalSection[];

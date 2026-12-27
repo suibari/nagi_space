@@ -32,7 +32,7 @@ describe('LegalPage', () => {
 			.toHaveAttribute('href', NAGI_PRIVACY_URL);
 		await expect
 			.element(page.getByTestId('legal-updated'))
-			.toHaveTextContent('Last updated: November 29, 2026');
+			.toHaveTextContent('Last updated: December 27, 2026');
 	});
 
 	it('外部のリンクは新しいタブで開く', async () => {
