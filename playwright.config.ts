@@ -51,9 +51,15 @@ export default defineConfig({
 			reuseExistingServer: false
 		},
 		{
-			command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${port} --strictPort`,
+			// 本番と同じく adapter-node の成果物を動かす
+			command: 'npm run build && node build',
 			port,
-			env: e2eEnv,
+			env: {
+				...e2eEnv,
+				HOST: '127.0.0.1',
+				PORT: String(port),
+				ORIGIN: e2eEnv.PUBLIC_ORIGIN
+			},
 			reuseExistingServer: false
 		},
 		{

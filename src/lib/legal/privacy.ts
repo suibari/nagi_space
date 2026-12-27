@@ -1,5 +1,5 @@
 import type { Locale } from '#lib/i18n/messages.ts';
-import { CONTACT_EMAIL, CONTACT_SITE, NAGI_PRIVACY_URL } from './meta.ts';
+import { CONTACT_EMAIL, CONTACT_SITE, NAGI_PRIVACY_URL, PRIVACY_LAST_UPDATED } from './meta.ts';
 import { link, p, ul, type LegalDoc } from './types.ts';
 
 /**
@@ -8,6 +8,7 @@ import { link, p, ul, type LegalDoc } from './types.ts';
  */
 const ja: LegalDoc = {
 	title: 'Nagi Space 追加プライバシーポリシー',
+	updated: PRIVACY_LAST_UPDATED,
 	intro: [
 		'Nagi Space には、',
 		link('Nagi のプライバシーポリシー', NAGI_PRIVACY_URL),
@@ -97,19 +98,14 @@ const ja: LegalDoc = {
 							'声、参加者の表示名・ID・役割、コメントと絵文字。最寄りの拠点を通るため、日本の外の拠点を通ることがあります'
 						],
 						[
-							'Vercel（Vercel Inc.、米国）',
-							'Nagi Space の配信とサーバーの処理',
-							'IP アドレス、開いたページなどのアクセスの記録'
-						],
-						[
 							'Cloudflare（Cloudflare, Inc.、米国）',
-							'運営者のサーバーへの通信の中継、botたんの3Dモデルの配信',
-							'暗号化された通信、アクセスの記録'
+							'Nagi Space の配信（運営者のサーバーとの通信の中継）、botたんの3Dモデルの配信',
+							'IP アドレス、開いたページなどのアクセスの記録、Nagi Space のサーバーとやり取りする内容（コメントやシェアの本文など。声は含みません）'
 						],
 						[
 							'運営者の管理するサーバー（日本）',
-							'情報の保存、字幕の文字起こし、botたん',
-							'上の「保存する情報」、ホスト・スピーカー・botたんの声'
+							'Nagi Space の配信とサーバーの処理、情報の保存、字幕の文字起こし、botたん',
+							'IP アドレスや開いたページなどのアクセスの情報、上の「保存する情報」、コメントと絵文字、ホスト・スピーカー・botたんの声'
 						],
 						[
 							'Nagi と、あなたの AT Protocol のサーバー（PDS）',
@@ -154,6 +150,7 @@ const ja: LegalDoc = {
 
 const en: LegalDoc = {
 	title: 'Nagi Space Supplementary Privacy Policy',
+	updated: PRIVACY_LAST_UPDATED,
 	intro: [
 		'The ',
 		link('Nagi Privacy Policy', NAGI_PRIVACY_URL),
@@ -241,19 +238,14 @@ const en: LegalDoc = {
 							'Voices, participants’ display names, IDs and roles, comments and emoji. Traffic goes through the nearest server, which may be outside Japan'
 						],
 						[
-							'Vercel (Vercel Inc., United States)',
-							'Serving Nagi Space and running its server',
-							'IP address and access records such as pages opened'
-						],
-						[
 							'Cloudflare (Cloudflare, Inc., United States)',
-							'Relaying traffic to the operator’s servers and serving bot-tan’s 3D model',
-							'Encrypted traffic and access records'
+							'Serving Nagi Space (relaying traffic to and from the operator’s servers) and serving bot-tan’s 3D model',
+							'IP address, access records such as pages opened, and what you exchange with the Nagi Space server (such as comments and share text, but not voices)'
 						],
 						[
 							'Servers managed by the operator (Japan)',
-							'Saving information, captioning, and bot-tan',
-							'The information saved above, and the voices of the host, speakers, and bot-tan'
+							'Serving Nagi Space and running its server, saving information, captioning, and bot-tan',
+							'Access information such as your IP address and pages opened, the information saved above, comments and emoji, and the voices of the host, speakers, and bot-tan'
 						],
 						[
 							'Nagi and your AT Protocol server (PDS)',

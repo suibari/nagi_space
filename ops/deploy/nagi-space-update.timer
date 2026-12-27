@@ -1,0 +1,10 @@
+# 15分ごとに main を見て、変わっていれば nagi-space を作り直す。
+[Unit]
+Description=Check main for Nagi Space web app updates
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

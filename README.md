@@ -26,7 +26,7 @@ set -a; . ./.env.local; set +a; npm run test:integration   # 疎通確認
 
 ローカルでは `http://127.0.0.1:5173` で開いてください（`localhost` は OAuth のループバックとして扱われません）。SvelteKit はビルド時にも環境変数を検証するので、`npm run build` の前にも環境変数を読み込んでください。
 
-本番の手順は [notes/release-runbook.md](notes/release-runbook.md) にまとめています。本番・Preview では、同じ環境変数に LiveKit Cloud（または自前の LiveKit）と自宅の PostgREST（db.suibari.com）の値を設定します。接続先は環境変数だけで切り替わります。
+本番は自宅サーバーの systemd と Cloudflare Tunnel で動かします。設置・環境変数・Vercel からの移行・更新の手順は [ops/deploy/README.md](ops/deploy/README.md)、外部サービスの準備と通し確認は [notes/release-runbook.md](notes/release-runbook.md) にまとめています。本番では、同じ環境変数に LiveKit Cloud（または自前の LiveKit）と自宅の PostgREST（db.suibari.com）の値を設定します。接続先は環境変数だけで切り替わります。
 
 | 変数                                     | 内容                                   |
 | ---------------------------------------- | -------------------------------------- |
@@ -40,7 +40,7 @@ set -a; . ./.env.local; set +a; npm run test:integration   # 疎通確認
 | `npm run test:e2e`                | E2Eテスト（Playwright。ビルドしたアプリに対して実行） |
 | `npm test`                        | 上の2つをまとめて実行                                 |
 | `npm run lint` / `npm run format` | Prettier の確認 / 整形                                |
-| `npm run build`                   | Vercel 向けにビルド                                   |
+| `npm run build`                   | Node サーバー（`node build`）向けにビルド             |
 
 ## 保存先（自宅DB）のセットアップ
 
@@ -53,7 +53,7 @@ set -a; . ./.env.local; set +a; npm run test:integration   # 疎通確認
 
 ## space-agent（自宅側の botたんと字幕）
 
-`agent/` は、自宅のマシンで動かす Python のプロセスです。Nagi Space と同期し、開催中の Space に字幕用の参加者として入り、頼まれたら botたんとしても入ります（design.md D5）。LiveKit に room があるあいだ・Space を受け持っているあいだ・convo の空きが変わったときは `SYNC_INTERVAL_S` ごとに、何も無いあいだは `IDLE_SYNC_INTERVAL_S` ごとに同期します（Vercel へのリクエストを減らすため。reduce-agent-sync-requests design D1）。bot-tan-convo（Nagi Space 向けの変更を入れたもの）と同じマシンで動かします。
+`agent/` は、自宅のマシンで動かす Python のプロセスです。Nagi Space と同期し、開催中の Space に字幕用の参加者として入り、頼まれたら botたんとしても入ります（design.md D5）。LiveKit に room があるあいだ・Space を受け持っているあいだ・convo の空きが変わったときは `SYNC_INTERVAL_S` ごとに、何も無いあいだは `IDLE_SYNC_INTERVAL_S` ごとに同期します（Nagi Space へのリクエストを減らすため。reduce-agent-sync-requests design D1）。bot-tan-convo（Nagi Space 向けの変更を入れたもの）と同じマシンで動かします。
 
 ```sh
 cd agent

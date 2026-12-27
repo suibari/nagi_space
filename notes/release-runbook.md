@@ -2,6 +2,8 @@
 
 作業2.3・2.5・2.6 と、その前後に要る作業をまとめた。上から順に進めると、前の手順で作った値を後の手順で使える。各手順の「確認」が通ったら次へ進む。
 
+> アプリの置き場所は Vercel から自宅サーバー（Zorin）に移す。手順 2 と 6 は Vercel を使っていたときの記録で、今の手順は [ops/deploy/README.md](../ops/deploy/README.md) にある。ほかの手順の「Vercel と同じ値」は `~/.config/nagi-space/env` の値と読み替える。
+
 値の控えは、リポジトリに入らない `.env.production.local`（`.gitignore` の `.env*.local` に当たる）に書きためると、最後の結合テストでそのまま使える。
 
 ## 0. 公開前に決めておくこと
@@ -91,7 +93,7 @@
 1. LiveKit Cloud でプロジェクトを作る（無料枠：接続時間 月5,000分・同時接続100）。
 2. Settings → Keys で API キーを作り、`LIVEKIT_URL`（`wss://<プロジェクト>.livekit.cloud`）・`LIVEKIT_API_KEY`・`LIVEKIT_API_SECRET` を控える。
 3. Settings → Webhooks に `https://nagi-space.suibari.com/livekit/webhook` を加え、署名に上で作った API キーを選ぶ。入退室と room の終了はこの Webhook で反映するので、無いと人数や「ホストの再接続を待っています」が動かない。
-4. LiveKit の接続先（`LIVEKIT_URL`）を別の事業者やセルフホストに変えたら、`src/lib/legal/privacy.ts` の外部への送信先を書き直し、`src/lib/legal/meta.ts` の最終更新日を改める（LEGAL-02）。
+4. LiveKit の接続先（`LIVEKIT_URL`）を別の事業者やセルフホストに変えたら、`src/lib/legal/privacy.ts` の外部への送信先を書き直し、`src/lib/legal/meta.ts` の `PRIVACY_LAST_UPDATED` を改める（LEGAL-02）。
 
 ## 5. botたんの3Dモデルの置き場（作業2.6）
 
@@ -221,7 +223,7 @@
 5. 確認：`curl -s http://127.0.0.1:8797/health` が返り、`journalctl --user -u nagi-space-agent -f` にエラーが出続けていない。Space の作成画面で botたんSpace を選んでも「お休み中」が出ない。
    起動ログが「room が無いあいだは同期を間引く」なら LiveKit の鍵が効いている。Space が無いときは `/health` の `synced_s_ago` が60前後まで増える。
 
-6. 更新するとき：Vercel へのデプロイを先に済ませてから（サーバーの空きの期限が90秒になっている必要がある）、`cd /home/suibari/work/nagi_space && git pull && systemctl --user restart nagi-space-agent`。依存が増えたときだけ `uv pip install -p .venv/bin/python -e .` も行う。
+6. 更新するとき：Nagi Space のアプリの更新を先に済ませてから（サーバーの空きの期限が90秒になっている必要がある）、`cd /home/suibari/work/nagi_space && git pull && systemctl --user restart nagi-space-agent`。依存が増えたときだけ `uv pip install -p .venv/bin/python -e .` も行う。
 
 ## 9. 本番での通し確認
 

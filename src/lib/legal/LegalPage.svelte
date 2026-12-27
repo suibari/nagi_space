@@ -26,7 +26,9 @@
 
 <main class="legal">
 	<h1>{doc.title}</h1>
-	<p class="updated" data-testid="legal-updated">{t.lastUpdated(formatLegalDate(locale))}</p>
+	<p class="updated" data-testid="legal-updated">
+		{t.lastUpdated(formatLegalDate(doc.updated, locale))}
+	</p>
 	<p class="intro">{@render inline(doc.intro)}</p>
 
 	<nav aria-label={t.contents}>

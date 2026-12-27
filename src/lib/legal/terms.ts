@@ -1,10 +1,17 @@
 import type { Locale } from '#lib/i18n/messages.ts';
-import { CONTACT_EMAIL, CONTACT_SITE, NAGI_PRIVACY_URL, NAGI_TERMS_URL } from './meta.ts';
+import {
+	CONTACT_EMAIL,
+	CONTACT_SITE,
+	NAGI_PRIVACY_URL,
+	NAGI_TERMS_URL,
+	TERMS_LAST_UPDATED
+} from './meta.ts';
 import { link, p, ul, type LegalDoc } from './types.ts';
 
 /** 追加条項（LEGAL-01・LEGAL-03） */
 const ja: LegalDoc = {
 	title: 'Nagi Space 追加条項',
+	updated: TERMS_LAST_UPDATED,
 	intro: [
 		'Nagi Space は Nagi の関連サービスで、',
 		link('Nagi の利用規約', NAGI_TERMS_URL),
@@ -98,6 +105,7 @@ const ja: LegalDoc = {
 
 const en: LegalDoc = {
 	title: 'Nagi Space Supplementary Terms',
+	updated: TERMS_LAST_UPDATED,
 	intro: [
 		'Nagi Space is a service related to Nagi, and the ',
 		link('Nagi Terms of Service', NAGI_TERMS_URL),

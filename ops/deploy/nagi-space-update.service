@@ -1,0 +1,9 @@
+# main の更新を nagi-space に反映する（ops/deploy/README.md）。nagi-space-update.timer から呼ぶ。
+[Unit]
+Description=Update Nagi Space web app from main
+
+[Service]
+Type=oneshot
+ExecStart=%h/services/nagi-space/ops/deploy/update.sh main --if-changed
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Nice=10

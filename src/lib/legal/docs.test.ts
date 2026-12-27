@@ -27,8 +27,18 @@ describe('追加条項・追加プライバシーポリシー', () => {
 
 	it('ポリシーは外部への送信先をすべて挙げる（LEGAL-02）', () => {
 		const ja = text(privacy.ja);
-		for (const name of ['LiveKit', 'Vercel', 'Cloudflare', 'PDS', 'Wikipedia', 'Tavily', 'Exa']) {
+		for (const name of [
+			'LiveKit',
+			'Cloudflare',
+			'運営者の管理するサーバー',
+			'PDS',
+			'Wikipedia',
+			'Tavily',
+			'Exa'
+		]) {
 			expect(ja).toContain(name);
 		}
+		// 使わなくなった配信元を残さない
+		for (const doc of [privacy.ja, privacy.en]) expect(text(doc)).not.toContain('Vercel');
 	});
 });

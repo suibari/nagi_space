@@ -1,0 +1,29 @@
+# Nagi Space のアプリ（127.0.0.1:8795）。~/.config/systemd/user/ に置く（ops/deploy/README.md）。
+# ログ: journalctl --user -u nagi-space -f
+[Unit]
+Description=Nagi Space web app (127.0.0.1:8795)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# update.sh が切り替えるシンボリックリンク
+WorkingDirectory=%h/services/nagi-space-releases/current
+# 秘密の値を置く（chmod 600）。リポジトリには入れない。
+EnvironmentFile=%h/.config/nagi-space/env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=8795
+Environment=ORIGIN=https://nagi-space.suibari.com
+# cloudflared は使い終えた接続を90秒取っておく。Node の既定（5秒）だと先に切れて、ときどき502になる
+Environment=KEEP_ALIVE_TIMEOUT=95
+Environment=SHUTDOWN_TIMEOUT=10
+ExecStart=/usr/local/bin/node build
+Restart=always
+RestartSec=5
+# Zorin の他のサービス（GPU・音声）を押さないようにする
+MemoryMax=1500M
+CPUQuota=200%
+
+[Install]
+WantedBy=default.target
