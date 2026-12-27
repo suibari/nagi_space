@@ -1,4 +1,4 @@
-"""LiveKit に room があるかを確かめる（reduce-agent-sync-requests design D1）。Vercel を通さない。"""
+"""LiveKit に room があるかを確かめる（reduce-agent-sync-requests design D1）。Nagi Space を通さない。"""
 from __future__ import annotations
 
 import base64

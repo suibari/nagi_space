@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import tailwindcss from '@tailwindcss/vite';
-import adapter from '@sveltejs/adapter-vercel';
+import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
@@ -15,8 +15,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			// 自宅DB・Nagi AppView・LiveKit が日本にあるので、関数も東京で動かす（既定の米国東部だと1操作で太平洋を何度も往復する）
-			adapter: adapter({ regions: ['hnd1'] })
+			adapter: adapter()
 		})
 	],
 	test: {

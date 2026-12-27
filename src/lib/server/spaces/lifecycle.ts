@@ -11,7 +11,7 @@ const shareDraftKey = (id: string) => `space:sharedraft:${id}`;
 const botKey = (id: string) => `space:bot:${id}`;
 
 /**
- * Space の終了と期限の確認。常駐するタイマーが無いので（Vercel）、Space に触れる処理
+ * Space の終了と期限の確認。常駐するタイマーを持たないので、Space に触れる処理
  * （一覧・画面・トークン・状態の確認・Webhook）のたびに期限を確かめ、過ぎていれば終える
  * （LIFE-06・LIFE-09、design.md D11）。
  */
